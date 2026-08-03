@@ -12,4 +12,5 @@ import lombok.NoArgsConstructor;
 public class ClientVersionResponse {
     private String version;
     private String downloadUrl;
+    private String sha256;
 }
