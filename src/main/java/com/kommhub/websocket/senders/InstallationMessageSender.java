@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import java.io.IOException;
 import java.util.UUID;
 
 @Slf4j
@@ -49,7 +48,7 @@ public class InstallationMessageSender {
     private void send(WebSocketSession session, UUID installationId, Object message) {
         try {
             session.sendMessage(new TextMessage(gson.toJson(message)));
-        } catch (IOException e) {
+        } catch (Exception e) {
             log.warn("Failed to send message to installationId={}: {}", installationId, e.getMessage());
         }
     }
