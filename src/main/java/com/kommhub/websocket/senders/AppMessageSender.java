@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -54,7 +53,8 @@ public class AppMessageSender {
     private void sendTo(WebSocketSession session, WsAppMessage message) {
         try {
             session.sendMessage(new TextMessage(gson.toJson(message)));
-        } catch (IOException e) {
+        } catch (Exception e) {
+            // Never let one recipient's broken connection fail the caller, who is often serving someone else's.
             log.warn("Failed to send to session {}: {}", session.getId(), e.getMessage());
         }
     }
