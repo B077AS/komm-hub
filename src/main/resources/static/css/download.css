@@ -67,39 +67,96 @@
     color: var(--fg-muted);
 }
 
-/* The three steps, side by side: plain columns, no boxes. */
-.dl-flow {
+/* Server section: a slim three-step strip, a platform picker, then a strip of facts. */
+.dl-steps {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 40px;
     list-style: none;
-    margin: 0 0 44px;
+    margin: 0 0 28px;
     padding: 0;
+    border: 1px solid var(--border-strong);
 }
 
-.dl-flow li { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.dl-flow h3 { font-family: var(--font-display); font-size: 16px; font-weight: 700; color: var(--fg); }
-.dl-flow p { font-size: 13.5px; line-height: 1.7; color: var(--fg-muted); }
-
-/* Windows / Linux / Docker: three columns divided by hairlines. */
-.dl-options {
+.dl-steps li {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    border-top: 1px solid var(--border-strong);
-    border-bottom: 1px solid var(--border-strong);
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 18px 20px;
 }
 
-.dl-option { display: flex; flex-direction: column; gap: 14px; padding: 30px 32px 30px 0; min-width: 0; }
-.dl-option + .dl-option { padding-left: 32px; border-left: 1px solid var(--border); }
+.dl-steps li + li { border-left: 1px solid var(--border); }
+.dl-steps li.is-current { background: var(--accent-glow); }
+.dl-steps h3 { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--fg); line-height: 1.25; }
+.dl-steps p { grid-column: 2; font-size: 12.5px; line-height: 1.6; color: var(--fg-muted); }
 
-.dl-option-head { display: flex; align-items: center; gap: 14px; }
-.dl-option-head > i { font-size: 30px; color: var(--accent-bright); }
-.dl-option h3 { font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--fg); line-height: 1.2; }
+/* Platform picker: tab list on the left, panel on the right.
+   Every panel sits in the same grid cell (inactive ones are only visibility:hidden), so the
+   cell is as tall as the tallest panel and the box never resizes when you switch tabs. */
+.dl-console {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+}
+
+.dl-tabs { display: flex; flex-direction: column; background: var(--bg-raised); border-right: 1px solid var(--border); }
+
+/* flex: 1 makes the four tabs share the full height of the box, so the list
+   fills the rectangle top to bottom whatever height the panels give it. */
+.dl-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    text-align: left;
+    color: var(--fg-muted);
+    background: none;
+    border: 0;
+    border-left: 2px solid transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+.dl-tab + .dl-tab { border-top: 1px solid var(--border); }
+.dl-tab > i { font-size: 24px; color: var(--fg-subtle); flex-shrink: 0; }
+.dl-tab strong { display: block; font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.2; }
+.dl-tab .dl-option-sub { display: block; margin-top: 2px; }
+.dl-tab:hover { background: var(--bg-hover); color: var(--fg); }
+.dl-tab:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: -2px; }
+.dl-tab[aria-selected="true"] { background: var(--bg-card); color: var(--fg); border-left-color: var(--accent); }
+.dl-tab[aria-selected="true"] > i { color: var(--accent-bright); }
+
+.dl-panels { display: grid; min-width: 0; }
+
+.dl-panel {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 28px 32px;
+    min-width: 0;
+}
+
+.dl-panel.is-active { visibility: visible; }
+.dl-panel h4 { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--fg); line-height: 1.2; }
+.dl-panel > p { font-size: 13.5px; line-height: 1.7; color: var(--fg-muted); max-width: 62ch; }
+.dl-panel .dl-code { width: 100%; }
+
+/* Pinned to the bottom so the closing line sits in the same place on every tab. */
+.dl-panel-foot {
+    margin-top: auto;
+    width: 100%;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.dl-panel > .dl-panel-foot { max-width: none; }
+
 .dl-option-sub { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-subtle); }
-.dl-option > p { font-size: 13.5px; line-height: 1.7; color: var(--fg-muted); }
-
-/* Pushes the buttons to the bottom edge so they line up across the three columns. */
-.dl-option .dl-buttons { margin-top: auto; }
 
 .dl-code {
     margin: 0;
@@ -120,50 +177,71 @@
     padding: 0;
 }
 
-/* "Good to know": a plain definition list, one hairline-separated row per fact. */
-.dl-subhead {
-    margin: 44px 0 6px;
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--fg-subtle);
-}
+.dl-host .dl-code .dl-ph { color: var(--accent-bright); }
 
-.dl-facts { margin: 0; }
-
-.dl-fact {
+/* Ports / home router / updating: one strip, three columns divided by hairlines. */
+.dl-facts3 {
     display: grid;
-    grid-template-columns: 190px 1fr;
-    gap: 28px;
-    padding: 18px 0;
-    border-top: 1px solid var(--border);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 28px;
+    border-top: 1px solid var(--border-strong);
+    border-bottom: 1px solid var(--border-strong);
 }
 
-.dl-fact:last-child { border-bottom: 1px solid var(--border); }
+.dl-facts3 > div { display: flex; flex-direction: column; gap: 6px; padding: 20px 28px 22px 0; min-width: 0; }
+.dl-facts3 > div + div { padding-left: 28px; border-left: 1px solid var(--border); }
+.dl-facts3 h4 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--fg); }
+.dl-facts3 h4 i { font-size: 17px; color: var(--accent-bright); }
+.dl-facts3 p { font-size: 13.5px; line-height: 1.7; color: var(--fg-muted); }
 
-.dl-fact dt { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--fg); }
-.dl-fact dt i { font-size: 18px; color: var(--accent-bright); flex-shrink: 0; margin-top: -1px; }
-.dl-fact dd { margin: 0; font-size: 13.5px; line-height: 1.75; color: var(--fg-muted); }
+/* Long inline commands wrap instead of widening the page. */
+.dl-host .dl-facts3 code,
+.dl-host .dl-panel code { white-space: normal; overflow-wrap: anywhere; }
+/* Komm Hub: two matching cards (what it does / what you need), then a footer row with the warning and button. */
+.dl-hub { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; max-width: 960px; margin: 0 auto; }
 
-/* Komm Hub: the description and button on the left, what it needs on the right. */
-.dl-hub { display: grid; grid-template-columns: 1.5fr 1fr; gap: 64px; align-items: start; }
-.dl-hub-main { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
-.dl-hub-main > p { font-size: 14px; line-height: 1.7; color: var(--fg-muted); }
+.dl-hub-card {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px 26px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+}
 
-.dl-aside { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.65; color: var(--fg-subtle); }
+.dl-hub-cap { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--fg-subtle); }
+
+.dl-hub-item { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 14px; }
+.dl-hub-item > i { grid-row: 1 / span 2; margin-top: 1px; font-size: 20px; color: var(--accent-bright); }
+.dl-hub-item h4 { font-family: var(--font-display); font-size: 16px; font-weight: 700; color: var(--fg); line-height: 1.25; }
+.dl-hub-item p { font-size: 13.5px; line-height: 1.65; color: var(--fg-muted); }
+
+.dl-hub-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px 32px;
+    max-width: 960px;
+    margin: 24px auto 0;
+}
+
+.dl-aside { flex: 1 1 340px; display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.65; color: var(--fg-subtle); }
 .dl-aside i { font-size: 17px; flex-shrink: 0; margin-top: 1px; }
 
 @media (max-width: 860px) {
-    .dl-flow { grid-template-columns: 1fr; gap: 26px; }
-    .dl-options { grid-template-columns: 1fr; }
-    .dl-option { padding: 26px 0; }
-    .dl-option + .dl-option { padding-left: 0; border-left: none; border-top: 1px solid var(--border); }
-    .dl-fact { grid-template-columns: 1fr; gap: 6px; }
-    .dl-hub { grid-template-columns: 1fr; gap: 30px; }
+    .dl-steps, .dl-facts3 { grid-template-columns: 1fr; }
+    .dl-steps li + li, .dl-facts3 > div + div { border-left: none; border-top: 1px solid var(--border); }
+    .dl-facts3 > div, .dl-facts3 > div + div { padding: 18px 0; }
+    .dl-console { grid-template-columns: 1fr; }
+    .dl-tabs { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .dl-tab { flex: 1; white-space: nowrap; padding: 14px 16px; border-left: none; border-bottom: 2px solid transparent; }
+    .dl-tab + .dl-tab { border-top: none; }
+    .dl-tab[aria-selected="true"] { border-left-color: transparent; border-bottom-color: var(--accent); }
+    .dl-tab .dl-option-sub { display: none; }
+    .dl-panel { padding: 22px 20px; }
+    .dl-hub { grid-template-columns: 1fr; }
 }
-
 @media (max-width: 640px) {
     .dl-main { padding: 56px 0 48px; }
 
@@ -207,31 +285,32 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
     background: var(--accent-glow);
     border: 1px solid var(--accent-dim);
     color: var(--accent-bright);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     flex-shrink: 0;
-    margin-top: 1px;
 }
-
-.dl-reqs { display: flex; flex-direction: column; gap: 12px; }
+.dl-reqs { display: flex; flex-direction: column; list-style: none; }
 
 .dl-req {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--fg-muted);
+    gap: 12px;
+    padding: 13px 0;
+    border-top: 1px solid var(--border);
     font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fg);
 }
 
-.dl-req i { color: var(--accent); font-size: 16px; flex-shrink: 0; }
+.dl-req:first-child { padding-top: 0; border-top: none; }
+.dl-req i { color: var(--accent-bright); font-size: 20px; flex-shrink: 0; }
 
 .dl-inline-link { color: var(--accent-bright); font-weight: 600; text-decoration: none; }
 .dl-inline-link:hover { text-decoration: underline; }
