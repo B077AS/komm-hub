@@ -89,115 +89,168 @@
                 on Windows or Linux, or in Docker.
             </p>
 
-            <ol class="dl-flow">
+            <!-- The three steps, as a slim strip -->
+            <ol class="dl-steps">
                 <li>
                     <span class="dl-step-num">1</span>
                     <h3>Create the installation</h3>
                     <p>
-                        <a th:href="@{/register}" class="dl-inline-link">Create an account</a>, then create an
-                        installation right from the Komm client: name it, pick your ports and, if you have one, a
-                        public address such as a domain. Its card shows a one-time verification code.
+                        <a th:href="@{/register}" class="dl-inline-link">Create an account</a>, then in the Komm
+                        client name it, pick your ports and, if you have one, a public address such as a domain.
+                        Its card shows a one-time verification code.
                     </p>
                 </li>
-                <li>
+                <li class="is-current">
                     <span class="dl-step-num">2</span>
                     <h3>Install with your code</h3>
-                    <p>Pick how you want to run it below and give it the verification code.</p>
+                    <p>Choose how to run it below and give it the verification code.</p>
                 </li>
                 <li>
                     <span class="dl-step-num">3</span>
                     <h3>It sets itself up</h3>
                     <p>
-                        It activates itself with the hub and serves HTTPS on your ports from the very first start,
-                        with no restart and no certificate to buy. Update later with <code>kommserver update</code>
-                        or <code>docker compose pull &amp;&amp; docker compose up -d</code>.
+                        It activates with the hub and serves HTTPS on your ports from the very first start, with
+                        no restart and no certificate to buy.
                     </p>
                 </li>
             </ol>
 
-            <div class="dl-options">
-                <div class="dl-option">
-                    <div class="dl-option-head">
+            <!-- Platform picker. All panels share one grid cell, so the box is as tall as the
+                 tallest panel and never changes height when you switch tabs. -->
+            <div class="dl-console">
+                <div class="dl-tabs" role="tablist" aria-label="How to run Komm Server">
+                    <button type="button" class="dl-tab" role="tab" id="dl-tab-win" aria-controls="dl-panel-win"
+                            aria-selected="true" tabindex="0">
                         <i class="mdi mdi-microsoft-windows"></i>
-                        <div>
-                            <h3>Windows</h3>
-                            <span class="dl-option-sub">installer &middot; needs Java 21+</span>
-                        </div>
-                    </div>
-                    <p>
-                        Run the installer and paste your verification code when asked. It sets Komm Server up as a
-                        Windows Service, with a Start-menu shortcut and a tray icon.
-                    </p>
-                    <div class="dl-buttons">
-                        <a th:href="${site.downloads.serverWindows}" class="btn btn-secondary" rel="noopener">
-                            <i class="mdi mdi-download"></i> Download installer
-                        </a>
-                    </div>
-                </div>
-
-                <div class="dl-option">
-                    <div class="dl-option-head">
+                        <span><strong>Windows</strong><span class="dl-option-sub">installer &middot; Java 21+</span></span>
+                    </button>
+                    <button type="button" class="dl-tab" role="tab" id="dl-tab-linux" aria-controls="dl-panel-linux"
+                            aria-selected="false" tabindex="-1">
                         <i class="mdi mdi-linux"></i>
-                        <div>
-                            <h3>Linux</h3>
-                            <span class="dl-option-sub">systemd &middot; needs Java 21+</span>
-                        </div>
-                    </div>
-                    <pre class="dl-code"><code>tar xzf komm-server-linux-x64.tar.gz
-cd komm-server-linux-x64
-sudo ./install.sh --code &lt;code&gt;</code></pre>
-                    <div class="dl-buttons">
-                        <a th:href="${site.downloads.serverLinux}" class="btn btn-secondary" rel="noopener">
-                            <i class="mdi mdi-download"></i> Download tar.gz
-                        </a>
-                    </div>
+                        <span><strong>Linux</strong><span class="dl-option-sub">systemd &middot; Java 21+</span></span>
+                    </button>
+                    <button type="button" class="dl-tab" role="tab" id="dl-tab-docker" aria-controls="dl-panel-docker"
+                            aria-selected="false" tabindex="-1">
+                        <i class="mdi mdi-docker"></i>
+                        <span><strong>Docker</strong><span class="dl-option-sub">Linux host &middot; no Java</span></span>
+                    </button>
+                    <button type="button" class="dl-tab" role="tab" id="dl-tab-jar" aria-controls="dl-panel-jar"
+                            aria-selected="false" tabindex="-1">
+                        <i class="mdi mdi-package-variant-closed"></i>
+                        <span><strong>Plain JAR</strong><span class="dl-option-sub">any OS &middot; Java 21+</span></span>
+                    </button>
                 </div>
 
-                <div class="dl-option">
-                    <div class="dl-option-head">
-                        <i class="mdi mdi-docker"></i>
-                        <div>
-                            <h3>Docker</h3>
-                            <span class="dl-option-sub">Linux host &middot; no Java needed</span>
+                <div class="dl-panels">
+                    <div class="dl-panel is-active" role="tabpanel" id="dl-panel-win" aria-labelledby="dl-tab-win">
+                        <h4>Windows</h4>
+                        <p>
+                            Run the installer and paste your verification code when asked. It sets Komm Server up
+                            as a Windows Service, with a Start-menu shortcut and a tray icon.
+                        </p>
+                        <div class="dl-buttons">
+                            <a th:href="${site.downloads.serverWindows}" class="btn btn-secondary" rel="noopener">
+                                <i class="mdi mdi-download"></i> Download installer
+                            </a>
                         </div>
+                        <p class="dl-panel-foot">Then it activates itself on its first start.</p>
                     </div>
-                    <pre class="dl-code"><code>KOMM_SETUP_TOKEN=&lt;code&gt; \
+
+                    <div class="dl-panel" role="tabpanel" id="dl-panel-linux" aria-labelledby="dl-tab-linux">
+                        <h4>Linux</h4>
+                        <p>Unpack the archive and run the install script with your code.</p>
+                        <pre class="dl-code"><code>tar xzf komm-server-linux-x64.tar.gz
+cd komm-server-linux-x64
+sudo ./install.sh --code <span class="dl-ph">&lt;code&gt;</span></code></pre>
+                        <div class="dl-buttons">
+                            <a th:href="${site.downloads.serverLinux}" class="btn btn-secondary" rel="noopener">
+                                <i class="mdi mdi-download"></i> Download tar.gz
+                            </a>
+                        </div>
+                        <p class="dl-panel-foot">Then it activates itself on its first start.</p>
+                    </div>
+
+                    <div class="dl-panel" role="tabpanel" id="dl-panel-docker" aria-labelledby="dl-tab-docker">
+                        <h4>Docker</h4>
+                        <p>Pass the code to compose as an environment variable.</p>
+                        <pre class="dl-code"><code>KOMM_SETUP_TOKEN=<span class="dl-ph">&lt;code&gt;</span> \
 docker compose up -d</code></pre>
-                    <div class="dl-buttons">
-                        <a th:href="${site.downloads.serverDocker}" class="btn btn-secondary" rel="noopener">
-                            <i class="mdi mdi-open-in-new"></i> Compose file &amp; docs
-                        </a>
+                        <div class="dl-buttons">
+                            <a th:href="${site.downloads.serverDocker}" class="btn btn-secondary" rel="noopener">
+                                <i class="mdi mdi-open-in-new"></i> Compose file &amp; docs
+                            </a>
+                        </div>
+                        <p class="dl-panel-foot">Then it activates itself on its first start.</p>
+                    </div>
+
+                    <div class="dl-panel" role="tabpanel" id="dl-panel-jar" aria-labelledby="dl-tab-jar">
+                        <h4>Plain JAR</h4>
+                        <p>
+                            Prefer to run things yourself? Put your verification code into
+                            <code>data/setup-token.txt</code> (or set <code>KOMM_SETUP_TOKEN</code>) in the folder
+                            you run it from, and start it with Java 21.
+                        </p>
+                        <div class="dl-buttons">
+                            <a th:href="${site.downloads.server}" class="btn btn-secondary" rel="noopener">
+                                <i class="mdi mdi-download"></i> Download plain JAR
+                            </a>
+                        </div>
+                        <p class="dl-panel-foot">Then it activates itself on that first start, but does not update itself.</p>
                     </div>
                 </div>
             </div>
 
-            <h3 class="dl-subhead">Good to know</h3>
-            <dl class="dl-facts">
-                <div class="dl-fact">
-                    <dt><i class="mdi mdi-lan-connect"></i> Ports</dt>
-                    <dd>
+            <!-- Things to know once it is running -->
+            <div class="dl-facts3">
+                <div>
+                    <h4><i class="mdi mdi-lan-connect"></i> Ports</h4>
+                    <p>
                         Friends joining over the internet need your server port, plus <code>7881</code> (TCP) and
                         <code>7882</code> (UDP) for voice, to be reachable through your router or firewall.
-                    </dd>
+                    </p>
                 </div>
-                <div class="dl-fact">
-                    <dt><i class="mdi mdi-router-wireless"></i> Home router</dt>
-                    <dd>
+                <div>
+                    <h4><i class="mdi mdi-router-wireless"></i> Home router</h4>
+                    <p>
                         Voice works behind a home router: the server advertises the address the hub gives players
                         for it, and follows it if your IP changes.
-                    </dd>
+                    </p>
                 </div>
-                <div class="dl-fact">
-                    <dt><i class="mdi mdi-package-variant-closed"></i> No installer</dt>
-                    <dd>
-                        Prefer to run things yourself? Grab the
-                        <a th:href="${site.downloads.server}" class="dl-inline-link" rel="noopener">plain server JAR</a>,
-                        put your verification code into <code>data/setup-token.txt</code> (or set
-                        <code>KOMM_SETUP_TOKEN</code>) in the folder you run it from, and start it with Java 21.
-                        It activates itself on that first start, but does not update itself.
-                    </dd>
+                <div>
+                    <h4><i class="mdi mdi-download"></i> Updating</h4>
+                    <p>
+                        Installer: <code>kommserver update</code><br>
+                        Docker: <code>docker compose pull &amp;&amp; docker compose up -d</code>
+                    </p>
                 </div>
-            </dl>
+            </div>
+
+            <script>
+                (function () {
+                    var tabs = [].slice.call(document.querySelectorAll('.dl-tab'));
+                    if (!tabs.length) return;
+                    function select(tab, focus) {
+                        tabs.forEach(function (t) {
+                            var on = t === tab;
+                            t.setAttribute('aria-selected', on ? 'true' : 'false');
+                            t.tabIndex = on ? 0 : -1;
+                            document.getElementById(t.getAttribute('aria-controls')).classList.toggle('is-active', on);
+                        });
+                        if (focus) tab.focus();
+                    }
+                    tabs.forEach(function (tab, i) {
+                        tab.addEventListener('click', function () { select(tab); });
+                        tab.addEventListener('keydown', function (e) {
+                            var next = null;
+                            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = tabs[(i + 1) % tabs.length];
+                            else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = tabs[(i - 1 + tabs.length) % tabs.length];
+                            else if (e.key === 'Home') next = tabs[0];
+                            else if (e.key === 'End') next = tabs[tabs.length - 1];
+                            if (next) { e.preventDefault(); select(next, true); }
+                        });
+                    });
+                })();
+            </script>
         </div>
     </section>
 
@@ -213,32 +266,48 @@ docker compose up -d</code></pre>
             </div>
 
             <div class="dl-hub">
-                <div class="dl-hub-main">
-                    <p>
-                        The directory that manages accounts, friends and direct messages, and acts as the
-                        certificate authority every server registers with. Run your own and you have a fully
-                        independent Komm network.
-                    </p>
-                    <div class="dl-buttons">
-                        <a th:href="${site.github.hub}" class="btn btn-secondary" target="_blank" rel="noopener">
-                            <i class="mdi mdi-github"></i> Source &amp; setup guide
-                        </a>
+                <div class="dl-hub-card">
+                    <span class="dl-hub-cap">What it does</span>
+                    <div class="dl-hub-item">
+                        <i class="mdi mdi-account-multiple-outline"></i>
+                        <h4>Accounts, friends and DMs</h4>
+                        <p>The directory that manages who your users are and how they reach each other.</p>
                     </div>
-                    <p class="dl-aside">
-                        <i class="mdi mdi-wrench-outline"></i>
-                        Fair warning: aimed at developers. The bundled website is this site, meant to be forked and
-                        personalized rather than used as-is. The setup guide covers everything.
-                    </p>
+                    <div class="dl-hub-item">
+                        <i class="mdi mdi-certificate"></i>
+                        <h4>Certificate authority</h4>
+                        <p>Every server registers with it and gets its certificate from it.</p>
+                    </div>
+                    <div class="dl-hub-item">
+                        <i class="mdi mdi-hub"></i>
+                        <h4>Your own network</h4>
+                        <p>Run your own and you have a fully independent Komm network.</p>
+                    </div>
                 </div>
 
-                <div class="dl-reqs">
-                    <span class="dl-req"><i class="mdi mdi-language-java"></i> Java 21+</span>
-                    <span class="dl-req"><i class="mdi mdi-database"></i> PostgreSQL</span>
-                    <span class="dl-req"><i class="mdi mdi-email-outline"></i> SMTP account</span>
-                    <span class="dl-req"><i class="mdi mdi-certificate"></i> Acts as its own CA</span>
+                <div class="dl-hub-card">
+                    <span class="dl-hub-cap">What you need</span>
+                    <ul class="dl-reqs">
+                        <li class="dl-req"><i class="mdi mdi-language-java"></i> Java 21+</li>
+                        <li class="dl-req"><i class="mdi mdi-database"></i> PostgreSQL</li>
+                        <li class="dl-req"><i class="mdi mdi-email-outline"></i> SMTP account</li>
+                        <li class="dl-req"><i class="mdi mdi-certificate"></i> Acts as its own CA</li>
+                    </ul>
                 </div>
             </div>
-        </div>
+
+            <div class="dl-hub-foot">
+                <p class="dl-aside">
+                    <i class="mdi mdi-wrench-outline"></i>
+                    Fair warning: aimed at developers. The bundled website is this site, meant to be forked and
+                    personalized rather than used as-is. The setup guide covers everything.
+                </p>
+                <div class="dl-buttons">
+                    <a th:href="${site.github.hub}" class="btn btn-secondary" target="_blank" rel="noopener">
+                        <i class="mdi mdi-github"></i> Source &amp; setup guide
+                    </a>
+                </div>
+            </div>        </div>
     </section>
 
     <!-- --------------- SOURCE / TRUST --------------- -->
