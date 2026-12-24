@@ -66,6 +66,10 @@ public class UserService {
             try {
                 previousAvatarFilename = user.getAvatarFilename();
 
+                // Comes from the client and becomes part of a file name
+                if (!dto.getAvatarImageFormat().matches("[A-Za-z0-9]{1,8}")) {
+                    throw new IllegalArgumentException("Invalid avatar image format");
+                }
                 byte[] avatarBytes = Base64.getDecoder().decode(dto.getAvatar());
                 String filename = user.getUserId() + "." + dto.getAvatarImageFormat();
                 Path dest = Paths.get(avatarsDir, filename);
@@ -230,9 +234,7 @@ public class UserService {
 
     public List<UserBatchCacheResponse> getBatchAvatars(List<UUID> userIds) {
         if (userIds == null || userIds.isEmpty()) return List.of();
-        return userIds.stream()
-                .map(id -> userRepository.findById(id).orElse(null))
-                .filter(u -> u != null)
+        return userRepository.findAllById(userIds).stream()
                 .map(u -> {
                     byte[] avatarBytes = readAvatarBytes(u);
                     String avatarBase64 = avatarBytes != null ? Base64.getEncoder().encodeToString(avatarBytes) : null;

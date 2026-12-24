@@ -1,5 +1,9 @@
 package com.kommhub.service;
 
+import java.util.concurrent.Future;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ExecutionException;
 import com.kommhub.model.db.Installation;
 import com.kommhub.model.db.Server;
 import com.kommhub.model.db.ServerMember;
@@ -27,7 +31,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import org.springframework.transaction.annotation.Transactional;
@@ -52,7 +55,7 @@ public class ServerService {
 
         if (dto.getAvatarBase64() != null && dto.getAvatarContentType() != null) {
             byte[] imageBytes = Base64.getDecoder().decode(dto.getAvatarBase64());
-            String filename = UUID.randomUUID() + "." + dto.getAvatarContentType();
+            String filename = avatarFileName(dto.getAvatarContentType());
             Path uploadDir = Paths.get(avatarsUploadPath);
             Files.createDirectories(uploadDir);
             Path filePath = uploadDir.resolve(filename);
@@ -109,86 +112,107 @@ public class ServerService {
                 syncRecapPayload
         );
 
-        return buildSummary(server, installation, member, 1L, owner, 0, 0, 0, null);
+        return buildSummary(server, installation, member, 1L, owner, 0, 0, 0, null, true);
     }
 
-    public Map<UUID, ServerSummary> getUserServers(UUID userId) {
+    /**
+     * @param inlineAvatars put the pictures in the answer, for clients that cannot fetch them; otherwise only their
+     *                      {@link ServerSummary#getAvatarVersion() version}
+     */
+    public Map<UUID, ServerSummary> getUserServers(UUID userId, boolean inlineAvatars) {
         List<Object[]> results = serverRepository.findServersWithMembershipByUserId(userId);
 
-        // Kick off all stats requests in parallel so offline/slow installations don't serialize
-        List<CompletableFuture<ServerSummary>> futures = results.stream()
-                .map(result -> {
-                    Server server = (Server) result[0];
-                    ServerMember member = (ServerMember) result[1];
-                    User owner = (User) result[2];
-                    Long totalMembers = (Long) result[3];
-                    Installation inst = (Installation) result[4];
+        // Ask every installation for everything at the same time (the threads only wait), so the answer takes as long
+        // as the slowest of them and not the sum. Offline installations are not asked.
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            Map<UUID, List<UUID>> byInstallation = new LinkedHashMap<>();
+            Map<UUID, Future<ServerSummary>> summaries = new LinkedHashMap<>();
+            for (Object[] result : results) {
+                Server server = (Server) result[0];
+                ServerMember member = (ServerMember) result[1];
+                User owner = (User) result[2];
+                Long totalMembers = (Long) result[3];
+                Installation inst = (Installation) result[4];
+                if (inst != null && installationSessionsManager.isServerOnline(inst.getInstallationId())) {
+                    byInstallation.computeIfAbsent(inst.getInstallationId(), k -> new ArrayList<>())
+                            .add(server.getServerId());
+                }
+                summaries.put(server.getServerId(), executor.submit(() -> {
+                    var stats = (inst != null)
+                            ? voiceConnectedUsersService.fetchServerStats(inst.getInstallationId(), server.getServerId())
+                            : null;
+                    int activeUsers      = stats != null ? stats.getActiveUsers()              : 0;
+                    int textChannels     = stats != null ? stats.getTextChannelCount()         : 0;
+                    int voiceChannels    = stats != null ? stats.getVoiceChannelCount()        : 0;
+                    Integer defaultWidth = stats != null ? stats.getDefaultChannelPanelWidth() : null;
+                    return buildSummary(server, inst, member, totalMembers, owner, activeUsers, textChannels,
+                            voiceChannels, defaultWidth, inlineAvatars);
+                }));
+            }
+            List<Future<Map<UUID, List<String>>>> permissions = byInstallation.entrySet().stream()
+                    .map(e -> executor.submit(() ->
+                            permissionProxyService.getEffectivePermissionsBatch(e.getKey(), userId, e.getValue())))
+                    .toList();
 
-                    return CompletableFuture.supplyAsync(() -> {
-                        var stats = (inst != null)
-                                ? voiceConnectedUsersService.fetchServerStats(inst.getInstallationId(), server.getServerId())
-                                : null;
-
-                        int activeUsers      = stats != null ? stats.getActiveUsers()              : 0;
-                        int textChannels     = stats != null ? stats.getTextChannelCount()         : 0;
-                        int voiceChannels    = stats != null ? stats.getVoiceChannelCount()        : 0;
-                        Integer defaultWidth = stats != null ? stats.getDefaultChannelPanelWidth() : null;
-
-                        return buildSummary(server, inst, member, totalMembers, owner, activeUsers, textChannels, voiceChannels, defaultWidth);
-                    });
-                })
-                .collect(Collectors.toList());
-
-        List<ServerSummary> summaries = CompletableFuture
-                .allOf(futures.toArray(new CompletableFuture[0]))
-                .thenApply(v -> futures.stream().map(CompletableFuture::join).collect(Collectors.toList()))
-                .join();
-
-        // Group servers by installation and fetch effective permissions in one batch call per installation.
-        // Skip offline installations - their permissions are irrelevant until they come back online.
-        Map<UUID, List<ServerSummary>> byInstallation = summaries.stream()
-                .filter(s -> s.getInstallationId() != null)
-                .collect(Collectors.groupingBy(ServerSummary::getInstallationId));
-
-        Map<UUID, ServerSummary> summaryById = summaries.stream()
-                .collect(Collectors.toMap(ServerSummary::getServerId, s -> s));
-
-        byInstallation.forEach((installationId, installationSummaries) -> {
-            if (!installationSessionsManager.isServerOnline(installationId)) return;
-
-            List<UUID> serverIds = installationSummaries.stream()
-                    .map(ServerSummary::getServerId)
-                    .collect(Collectors.toList());
-            Map<UUID, List<String>> perms = permissionProxyService.getEffectivePermissionsBatch(installationId, userId, serverIds);
-            perms.forEach((serverId, effectivePermissions) -> {
-                ServerSummary summary = summaryById.get(serverId);
-                if (summary != null) summary.setEffectivePermissions(effectivePermissions);
-            });
-        });
-
-        return summaryById;
+            Map<UUID, ServerSummary> summaryById = new LinkedHashMap<>();
+            for (var entry : summaries.entrySet()) summaryById.put(entry.getKey(), entry.getValue().get());
+            for (var future : permissions) {
+                future.get().forEach((serverId, effectivePermissions) -> {
+                    ServerSummary summary = summaryById.get(serverId);
+                    if (summary != null) summary.setEffectivePermissions(effectivePermissions);
+                });
+            }
+            return summaryById;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while loading servers", e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Failed to load servers", e.getCause());
+        }
     }
 
-    public void reorderServers(UUID userId, List<UUID> serverIds) {
-        for (int i = 0; i < serverIds.size(); i++) {
-            ServerMember member = serverMemberRepository
-                    .findByUserIdAndServerId(userId, serverIds.get(i))
-                    .orElseThrow(() -> new RuntimeException("Server membership not found"));
+    /** The server's picture, for its members; empty if there is none or the user is not one of them. */
+    public Optional<Path> getServerAvatar(UUID userId, UUID serverId) {
+        if (!serverMemberRepository.existsByServerIdAndUserId(serverId, userId)) return Optional.empty();
+        return serverRepository.findById(serverId)
+                .map(Server::getAvatarPath)
+                .map(Paths::get)
+                .filter(Files::isRegularFile);
+    }
 
+    @Transactional
+    public void reorderServers(UUID userId, List<UUID> serverIds) {
+        Map<UUID, ServerMember> memberships = serverMemberRepository.findByUserId(userId).stream()
+                .collect(Collectors.toMap(ServerMember::getServerId, m -> m));
+        for (int i = 0; i < serverIds.size(); i++) {
+            ServerMember member = memberships.get(serverIds.get(i));
+            if (member == null) throw new RuntimeException("Server membership not found");
             member.setDisplayOrder(i);
-            serverMemberRepository.save(member);
         }
+        serverMemberRepository.saveAll(memberships.values());
+    }
+
+    /** The extension comes from the client and becomes part of a file name. */
+    private static String avatarFileName(String contentType) {
+        if (!contentType.matches("[A-Za-z0-9]{1,8}")) throw new IllegalArgumentException("Invalid avatar image format");
+        return UUID.randomUUID() + "." + contentType;
     }
 
     private ServerSummary buildSummary(Server server, Installation installation,
                                        ServerMember member, Long totalMembers,
                                        User owner, int activeUsers,
                                        int textChannelCount, int voiceChannelCount,
-                                       Integer defaultChannelPanelWidth) {
+                                       Integer defaultChannelPanelWidth, boolean inlineAvatar) {
         String avatarBase64 = null;
         String avatarImageFormat = null;
 
-        if (server.getAvatarPath() != null) {
+        String avatarVersion = null;
+        if (server.getAvatarPath() != null && !inlineAvatar) {
+            // Every upload gets a new random name, so the name tells whether a copy is still current.
+            avatarVersion = FilenameUtils.getBaseName(server.getAvatarPath());
+            String ext = FilenameUtils.getExtension(server.getAvatarPath());
+            avatarImageFormat = ext.isEmpty() ? null : ext.toLowerCase();
+        } else if (server.getAvatarPath() != null) {
             try {
                 byte[] avatarBytes = Files.readAllBytes(Paths.get(server.getAvatarPath()));
                 avatarBase64 = Base64.getEncoder().encodeToString(avatarBytes);
@@ -211,6 +235,7 @@ public class ServerService {
                 .tlsEnabled(installation != null && Boolean.TRUE.equals(installation.getTlsEnabled()))
                 .avatar(avatarBase64)
                 .avatarImageFormat(avatarImageFormat)
+                .avatarVersion(avatarVersion)
                 .role(member.getRole())
                 .joinedAt(member.getJoinedAt())
                 .displayOrder(member.getDisplayOrder())
@@ -220,7 +245,7 @@ public class ServerService {
                 .activeUsers(activeUsers)
                 .textChannelCount(textChannelCount)
                 .voiceChannelCount(voiceChannelCount)
-                .status(installation.getStatus())
+                .status(installation != null ? installation.getStatus() : Installation.InstallationStatus.OFFLINE)
                 .defaultChannelPanelWidth(defaultChannelPanelWidth)
                 .channelNotificationsEnabled(member.isChannelNotificationsEnabled())
                 .build();
@@ -230,6 +255,8 @@ public class ServerService {
         Installation installation = installationRepository.findById(installationId).orElse(null);
         List<Server> servers = serverRepository.findByInstallationId(installationId);
 
+        Map<UUID, String> ownerNames = userRepository.findAllById(servers.stream().map(Server::getOwnerId).distinct().toList())
+                .stream().collect(Collectors.toMap(User::getUserId, User::getUsername));
         return servers.stream().map(server -> {
             String avatarBase64 = null;
             String avatarImageFormat = null;
@@ -244,8 +271,7 @@ public class ServerService {
                 }
             }
 
-            String ownerUsername = userRepository.findById(server.getOwnerId())
-                    .map(User::getUsername).orElse(null);
+            String ownerUsername = ownerNames.get(server.getOwnerId());
             long totalMembers = serverMemberRepository.countByServerId(server.getServerId());
 
             return ServerSummary.builder()
@@ -319,26 +345,27 @@ public class ServerService {
             server.setDescription(dto.getDescription().trim());
         }
 
+        String replacedAvatar = null;
         if (dto.getAvatarBase64() != null && dto.getAvatarContentType() != null) {
-            // Delete old avatar if exists
-            if (server.getAvatarPath() != null) {
-                try {
-                    Files.deleteIfExists(Paths.get(server.getAvatarPath()));
-                } catch (Exception e) {
-                    log.warn("Failed to delete old avatar for server {}: {}", serverId, e.getMessage());
-                }
-            }
-
             byte[] imageBytes = Base64.getDecoder().decode(dto.getAvatarBase64());
-            String filename = UUID.randomUUID() + "." + dto.getAvatarContentType();
+            String filename = avatarFileName(dto.getAvatarContentType());
             Path uploadDir = Paths.get(avatarsUploadPath);
             Files.createDirectories(uploadDir);
             Path filePath = uploadDir.resolve(filename);
             Files.write(filePath, imageBytes);
+            replacedAvatar = server.getAvatarPath();
             server.setAvatarPath(filePath.toString());
         }
 
         server = serverRepository.save(server);
+        // Last: until the new picture is stored and saved, the server keeps the one it has.
+        if (replacedAvatar != null) {
+            try {
+                Files.deleteIfExists(Paths.get(replacedAvatar));
+            } catch (Exception e) {
+                log.warn("Failed to delete old avatar for server {}: {}", serverId, e.getMessage());
+            }
+        }
 
         Installation installation = installationRepository.findById(server.getInstallationId())
                 .orElseThrow(() -> new RuntimeException("Installation not found"));
@@ -348,7 +375,7 @@ public class ServerService {
 
         Long totalMembers = serverMemberRepository.countByServerId(serverId);
 
-        return buildSummary(server, installation, member, totalMembers, owner, 0, 0, 0, null);
+        return buildSummary(server, installation, member, totalMembers, owner, 0, 0, 0, null, true);
     }
 
 }

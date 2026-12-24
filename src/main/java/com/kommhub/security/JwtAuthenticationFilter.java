@@ -53,13 +53,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // userId claim, so without this check they would be accepted here too.
             if (jwtUtil.getTokenType(claims) != JwtUtil.TokenType.ACCESS) {
                 log.warn("Rejected non-access token on API request");
-                filterChain.doFilter(request, response);
-                return;
-            }
-
-            final UUID userId = UUID.fromString(claims.get("userId", String.class));
-
-            if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            } else if (SecurityContextHolder.getContext().getAuthentication() == null) {
+                final UUID userId = UUID.fromString(claims.get("userId", String.class));
                 UserDetails userDetails = this.userDetailsService.loadUserById(userId);
 
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
@@ -70,8 +65,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authToken);
             }
-
-            filterChain.doFilter(request, response);
 
         } catch (ExpiredJwtException e) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -84,9 +77,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .build();
 
             response.getWriter().write(gson.toJson(errorResponse));
+            return;
 
         } catch (Exception e) {
-            log.error("Unexpected error occurred: {}", e.getMessage());
+            log.warn("Rejected token: {}", e.getMessage());
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
 
@@ -97,6 +91,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .build();
 
             response.getWriter().write(gson.toJson(errorResponse));
+            return;
         }
+
+        // Outside the try: a failure further on is not a bad token.
+        filterChain.doFilter(request, response);
     }
 }

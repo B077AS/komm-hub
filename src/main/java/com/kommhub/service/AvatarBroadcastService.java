@@ -2,7 +2,6 @@ package com.kommhub.service;
 
 import com.kommhub.model.db.Friend;
 import com.kommhub.model.db.Friend.FriendStatus;
-import com.kommhub.model.db.ServerMember;
 import com.kommhub.model.db.User;
 import com.kommhub.repository.FriendRepository;
 import com.kommhub.repository.ServerMemberRepository;
@@ -34,16 +33,8 @@ public class AvatarBroadcastService {
 
     public void broadcastAvatarUpdate(User user) {
         UUID userId = user.getUserId();
-        Set<UUID> recipients = new HashSet<>();
-
         // Co-members: anyone sharing a server with this user
-        for (ServerMember membership : serverMemberRepository.findByUserId(userId)) {
-            for (ServerMember other : serverMemberRepository.findByServerId(membership.getServerId())) {
-                if (!other.getUserId().equals(userId)) {
-                    recipients.add(other.getUserId());
-                }
-            }
-        }
+        Set<UUID> recipients = new HashSet<>(serverMemberRepository.findCoMemberIds(userId));
 
         // Accepted friends (either direction) - they see the avatar in DMs / friends list
         for (Friend f : friendRepository.findByRequesterAndStatus(user, FriendStatus.ACCEPTED)) {
@@ -60,9 +51,7 @@ public class AvatarBroadcastService {
                 WsMessageType.USER_AVATAR_UPDATED,
                 AvatarUpdatedPayload.builder().userId(userId).build()
         );
-        recipients.stream()
-                .filter(appMessageSender::isOnline)
-                .forEach(id -> appMessageSender.sendToUser(id, message));
+        appMessageSender.sendToUsers(recipients, message);
 
         log.debug("Broadcast avatar update to {} recipients for userId={}", recipients.size(), userId);
     }

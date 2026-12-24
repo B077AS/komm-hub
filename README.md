@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-orange?logo=openjdk&logoColor=white">
+  <img alt="Java 25" src="https://img.shields.io/badge/Java-25-orange?logo=openjdk&logoColor=white">
   <img alt="Spring Boot 4" src="https://img.shields.io/badge/Spring%20Boot-4-6DB33F?logo=springboot&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-required-4169E1?logo=postgresql&logoColor=white">
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue">
@@ -79,7 +79,7 @@ Updates are not the hub's business: the client and the server update from their 
 
 ## Run your own hub
 
-**Needs:** Java 21, PostgreSQL (any recent version; the schema is auto-managed) and an SMTP account (registration sends verification codes).
+**Needs:** Java 25, PostgreSQL (any recent version; the schema is auto-managed) and an SMTP account (registration sends verification codes).
 
 1. Create a database (e.g. `komm`).
 2. Copy `src/main/resources/application-local.properties.example` to `application-local.properties` (gitignored) and fill in the database and SMTP credentials. Optional: a [Klipy](https://klipy.com) key for GIF search, beta mode, `komm.site.*` overrides.
@@ -87,7 +87,7 @@ Updates are not the hub's business: the client and the server update from their 
 
 ```bash
 mvn clean package -DskipTests
-java -jar target/komm-hub-*.jar        # listens on port 8085
+java -Xmx512m -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -jar target/komm-hub-*.jar   # listens on port 8085
 ```
 
 **Back up `keys/`**: it is your hub's identity and CA. Lose it and every server in your network has to re-verify.

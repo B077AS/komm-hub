@@ -1,5 +1,7 @@
 package com.kommhub.websocket.handlers;
 
+import java.util.List;
+import java.util.stream.Stream;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.kommhub.model.db.DirectMessage;
@@ -79,13 +81,21 @@ public class DmSentHandler implements AppInboundMessageHandler {
         }
 
         DmReceivedPayload received = directMessageService.save(senderId, sent);
-        log.info("DM saved: {} → {}, messageId={}", senderId, sent.getRecipientId(), received.getMessageId());
+        log.debug("DM saved: {} → {}, messageId={}", senderId, sent.getRecipientId(), received.getMessageId());
 
-        WsAppMessage receivedMsg = new WsAppMessage(WsMessageType.DM_RECEIVED, received);
+        UUID recipientId = sent.getRecipientId();
+        deliver(received, Stream.of(senderId, recipientId).filter(id -> !appMessageSender.needsInlineImages(id)).toList());
 
-        appMessageSender.sendToUser(senderId, receivedMsg);
-        if (appMessageSender.isOnline(sent.getRecipientId()))
-            appMessageSender.sendToUser(sent.getRecipientId(), receivedMsg);
+        // A picture is not part of the message: whoever wants to see it downloads it. Only older clients, which
+        // cannot, get it inside.
+        List<UUID> older = Stream.of(senderId, recipientId).filter(appMessageSender::needsInlineImages).toList();
+        if (older.isEmpty()) return;
+        received.setFile64(directMessageService.inlineImage(received));
+        deliver(received, older);
+    }
+
+    private void deliver(DmReceivedPayload message, List<UUID> userIds) {
+        appMessageSender.sendToUsers(userIds, new WsAppMessage(WsMessageType.DM_RECEIVED, message));
     }
 
     private boolean isDeliveryAllowed(UUID senderId, User recipient) {

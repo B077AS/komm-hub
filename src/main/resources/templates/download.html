@@ -122,12 +122,12 @@
                     <button type="button" class="dl-tab" role="tab" id="dl-tab-win" aria-controls="dl-panel-win"
                             aria-selected="true" tabindex="0">
                         <i class="mdi mdi-microsoft-windows"></i>
-                        <span><strong>Windows</strong><span class="dl-option-sub">installer &middot; Java 21+</span></span>
+                        <span><strong>Windows</strong><span class="dl-option-sub">installer &middot; Java 25+</span></span>
                     </button>
                     <button type="button" class="dl-tab" role="tab" id="dl-tab-linux" aria-controls="dl-panel-linux"
                             aria-selected="false" tabindex="-1">
                         <i class="mdi mdi-linux"></i>
-                        <span><strong>Linux</strong><span class="dl-option-sub">systemd &middot; Java 21+</span></span>
+                        <span><strong>Linux</strong><span class="dl-option-sub">systemd &middot; Java 25+</span></span>
                     </button>
                     <button type="button" class="dl-tab" role="tab" id="dl-tab-docker" aria-controls="dl-panel-docker"
                             aria-selected="false" tabindex="-1">
@@ -137,7 +137,7 @@
                     <button type="button" class="dl-tab" role="tab" id="dl-tab-jar" aria-controls="dl-panel-jar"
                             aria-selected="false" tabindex="-1">
                         <i class="mdi mdi-package-variant-closed"></i>
-                        <span><strong>Plain JAR</strong><span class="dl-option-sub">any OS &middot; Java 21+</span></span>
+                        <span><strong>Plain JAR</strong><span class="dl-option-sub">any OS &middot; Java 25+</span></span>
                     </button>
                 </div>
 
@@ -188,7 +188,7 @@ docker compose up -d</code></pre>
                         <p>
                             Prefer to run things yourself? Put your verification code into
                             <code>data/setup-token.txt</code> (or set <code>KOMM_SETUP_TOKEN</code>) in the folder
-                            you run it from, and start it with Java 21.
+                            you run it from, and start it with Java 25.
                         </p>
                         <div class="dl-buttons">
                             <a th:href="${site.downloads.server}" class="btn btn-secondary" rel="noopener">
@@ -288,7 +288,7 @@ docker compose up -d</code></pre>
                 <div class="dl-hub-card">
                     <span class="dl-hub-cap">What you need</span>
                     <ul class="dl-reqs">
-                        <li class="dl-req"><i class="mdi mdi-language-java"></i> Java 21+</li>
+                        <li class="dl-req"><i class="mdi mdi-language-java"></i> Java 25+</li>
                         <li class="dl-req"><i class="mdi mdi-database"></i> PostgreSQL</li>
                         <li class="dl-req"><i class="mdi mdi-email-outline"></i> SMTP account</li>
                         <li class="dl-req"><i class="mdi mdi-certificate"></i> Acts as its own CA</li>

@@ -52,7 +52,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
         ServletServerContainerFactoryBean container = new ServletServerContainerFactoryBean();
         // Allocated in full for every connection (two bytes a character): this is only the size of one piece, not
         // the largest message, which PartialTextHandler limits per endpoint.
-        container.setMaxTextMessageBufferSize(64 * 1024);
+        container.setMaxTextMessageBufferSize(16 * 1024);
         return container;
     }
 }
