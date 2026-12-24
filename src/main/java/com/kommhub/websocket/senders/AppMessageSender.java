@@ -1,5 +1,7 @@
 package com.kommhub.websocket.senders;
 
+import com.kommhub.websocket.WsSessionUtil;
+import java.util.Collection;
 import com.google.gson.Gson;
 import com.kommhub.websocket.messages.WsAppMessage;
 import lombok.RequiredArgsConstructor;
@@ -39,20 +41,38 @@ public class AppMessageSender {
 
     public void sendToUser(UUID userId, WsAppMessage message) {
         WebSocketSession session = userSessions.get(userId);
-        if (session != null && session.isOpen()) sendTo(session, message);
+        if (session != null && session.isOpen()) sendTo(session, new TextMessage(gson.toJson(message)));
+    }
+
+    /** Sends to those of the users who are online. The message is serialized once, however many there are. */
+    public void sendToUsers(Collection<UUID> userIds, WsAppMessage message) {
+        TextMessage text = null;
+        for (UUID userId : userIds) {
+            WebSocketSession session = userSessions.get(userId);
+            if (session == null || !session.isOpen()) continue;
+            if (text == null) text = new TextMessage(gson.toJson(message));
+            sendTo(session, text);
+        }
+    }
+
+    /** Whether the user is connected with a client that needs pictures inside the messages. */
+    public boolean needsInlineImages(UUID userId) {
+        WebSocketSession session = userSessions.get(userId);
+        return session != null && !WsSessionUtil.fetchesImages(session);
     }
 
     public void broadcast(WsAppMessage message) {
-        userSessions.values().forEach(s -> sendTo(s, message));
+        TextMessage text = new TextMessage(gson.toJson(message));
+        userSessions.values().forEach(s -> sendTo(s, text));
     }
 
     public Map<UUID, WebSocketSession> getSessions() {
         return userSessions;
     }
 
-    private void sendTo(WebSocketSession session, WsAppMessage message) {
+    private void sendTo(WebSocketSession session, TextMessage message) {
         try {
-            session.sendMessage(new TextMessage(gson.toJson(message)));
+            session.sendMessage(message);
         } catch (Exception e) {
             // Never let one recipient's broken connection fail the caller, who is often serving someone else's.
             log.warn("Failed to send to session {}: {}", session.getId(), e.getMessage());

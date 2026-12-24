@@ -45,14 +45,16 @@ public class DirectMessageController {
     public ResponseEntity<?> getMessages(
             @PathVariable UUID partnerId,
             @RequestParam(required = false) String before,
-            @RequestParam(defaultValue = "50") int limit) {
+            @RequestParam(defaultValue = "50") int limit,
+            @RequestParam(defaultValue = "inline") String images) {
         try {
             User user = securityUtil.getCurrentUser();
             if (user == null) return ErrorResponse.of(HttpStatus.UNAUTHORIZED, "Not authenticated");
 
-            limit = Math.min(limit, 100);
+            limit = Math.max(1, Math.min(limit, 100));
             LocalDateTime cursor = before != null ? LocalDateTime.parse(before) : LocalDateTime.now().plusSeconds(1);
-            List<DmReceivedPayload> messages = directMessageService.getMessagesBefore(user.getUserId(), partnerId, cursor, limit);
+            List<DmReceivedPayload> messages = directMessageService.getMessagesBefore(user.getUserId(), partnerId, cursor, limit,
+                    !"fetch".equals(images));
             return ResponseEntity.ok(messages);
         } catch (Exception e) {
             log.error("Failed to get DM messages with {}: {}", partnerId, e.getMessage(), e);
@@ -140,7 +142,7 @@ public class DirectMessageController {
 
             String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
             AttachmentUploadResponse response = directMessageService.uploadDmAttachment(
-                    user.getUserId(), file.getBytes(),
+                    user.getUserId(), file,
                     file.getOriginalFilename() != null ? file.getOriginalFilename() : "attachment",
                     contentType);
 

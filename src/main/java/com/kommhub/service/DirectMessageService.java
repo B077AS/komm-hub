@@ -1,5 +1,9 @@
 package com.kommhub.service;
 
+import com.kommhub.model.db.User;
+import java.io.InputStream;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.web.multipart.MultipartFile;
 import com.kommhub.model.db.DirectMessage;
 import com.kommhub.model.db.DirectMessageAttachment;
 import com.kommhub.model.db.DirectMessageReaction;
@@ -29,7 +33,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FilenameUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -78,7 +81,6 @@ public class DirectMessageService {
                 .codeLanguage(sent.getCodeLanguage())
                 .build());
 
-        String persistedFile64 = null;
         String persistedFileName = null;
         String persistedFileType = null;
         long persistedFileSize = 0;
@@ -101,7 +103,6 @@ public class DirectMessageService {
                 persistedFileName = pending.getFileName();
                 persistedFileType = pending.getFileType();
                 persistedFileSize = pending.getFileSize();
-                persistedFile64 = isImageType(persistedFileType) ? readFileAsBase64(pending.getFilePath()) : null;
             }
         }
 
@@ -113,7 +114,7 @@ public class DirectMessageService {
         String replyToFileType = null;
         if (saved.getRepliedToId() != null) {
             DirectMessage repliedTo = messageRepository.findById(saved.getRepliedToId()).orElse(null);
-            if (repliedTo != null) {
+            if (repliedTo != null && sameConversation(repliedTo, saved)) {
                 replyToSenderId = repliedTo.getSenderId();
                 replyToContent = repliedTo.getContent();
                 replyToMessageType = repliedTo.getMessageType();
@@ -149,14 +150,13 @@ public class DirectMessageService {
                 .fileName(persistedFileName)
                 .fileType(persistedFileType)
                 .fileSize(persistedFileSize)
-                .file64(persistedFile64)
                 .reactions(Collections.emptyList())
                 .build();
     }
 
     // -- Upload ----------------------------------------------------------------
 
-    public AttachmentUploadResponse uploadDmAttachment(UUID uploaderId, byte[] fileBytes,
+    public AttachmentUploadResponse uploadDmAttachment(UUID uploaderId, MultipartFile file,
                                                        String originalFileName, String contentType) throws IOException {
         String safeFileName = sanitizeFileName(originalFileName);
         String extension = FilenameUtils.getExtension(originalFileName);
@@ -165,13 +165,15 @@ public class DirectMessageService {
         Path dir = Paths.get(attachmentsBaseDir, "pending");
         Files.createDirectories(dir);
         Path filePath = dir.resolve(diskFileName);
-        Files.write(filePath, fileBytes);
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, filePath);
+        }
 
         PendingDmAttachment saved = pendingAttachmentRepository.save(PendingDmAttachment.builder()
                 .uploaderId(uploaderId)
                 .filePath(filePath.toString())
                 .fileName(safeFileName)
-                .fileSize((long) fileBytes.length)
+                .fileSize(file.getSize())
                 .fileType(contentType != null ? contentType : "application/octet-stream")
                 .uploadedAt(LocalDateTime.now())
                 .build());
@@ -181,11 +183,12 @@ public class DirectMessageService {
 
     // -- History ---------------------------------------------------------------
 
-    public List<DmReceivedPayload> getMessagesBefore(UUID userId, UUID partnerId, LocalDateTime cursor, int limit) {
+    public List<DmReceivedPayload> getMessagesBefore(UUID userId, UUID partnerId, LocalDateTime cursor, int limit,
+                                                     boolean inlineImages) {
         LocalDateTime hiddenBefore = hiddenRepository.findByUserIdAndOtherUserId(userId, partnerId)
                 .map(DmConversationHidden::getHiddenBefore).orElse(LocalDateTime.of(1970, 1, 1, 0, 0));
         List<DirectMessage> messages = messageRepository.findConversationBeforeCursor(
-                userId, partnerId, cursor, hiddenBefore, PageRequest.of(0, limit));
+                userId, partnerId, cursor, hiddenBefore, limit);
 
         if (messages.isEmpty()) return List.of();
 
@@ -198,10 +201,22 @@ public class DirectMessageService {
                 .findByMessageIdIn(ids)
                 .stream().collect(Collectors.groupingBy(DirectMessageAttachment::getMessageId));
 
+        // The messages these reply to, and their attachments, in one query each
+        Map<UUID, DirectMessage> repliedTo = messageRepository.findAllById(messages.stream()
+                        .map(DirectMessage::getRepliedToId).filter(Objects::nonNull).distinct().toList())
+                .stream().collect(Collectors.toMap(DirectMessage::getMessageId, m -> m));
+        List<UUID> repliedWithFiles = repliedTo.values().stream()
+                .filter(m -> Boolean.TRUE.equals(m.getHasAttachments()))
+                .map(DirectMessage::getMessageId).toList();
+        Map<UUID, List<DirectMessageAttachment>> repliedAttachments = repliedWithFiles.isEmpty() ? Map.of()
+                : attachmentRepository.findByMessageIdIn(repliedWithFiles).stream()
+                .collect(Collectors.groupingBy(DirectMessageAttachment::getMessageId));
+
         return messages.stream()
                 .map(m -> toPayload(
                         withReactions.getOrDefault(m.getMessageId(), m),
-                        attachmentsByMessage.getOrDefault(m.getMessageId(), Collections.emptyList())))
+                        attachmentsByMessage.getOrDefault(m.getMessageId(), Collections.emptyList()),
+                        repliedTo.get(m.getRepliedToId()), repliedAttachments, inlineImages))
                 .toList();
     }
 
@@ -213,10 +228,13 @@ public class DirectMessageService {
         Map<UUID, DmConversationRead> readMap = readRepository.findAllByUserId(userId)
                 .stream().collect(Collectors.toMap(DmConversationRead::getPartnerId, r -> r));
 
+        Map<UUID, String> usernames = userRepository.findAllById(latest.stream()
+                        .map(m -> m.getSenderId().equals(userId) ? m.getRecipientId() : m.getSenderId()).toList())
+                .stream().collect(Collectors.toMap(User::getUserId, User::getUsername));
+
         return latest.stream().map(m -> {
             UUID partnerId = m.getSenderId().equals(userId) ? m.getRecipientId() : m.getSenderId();
-            String partnerUsername = userRepository.findById(partnerId)
-                    .map(u -> u.getUsername()).orElse("Unknown");
+            String partnerUsername = usernames.getOrDefault(partnerId, "Unknown");
             String preview = m.getMessageType() == DirectMessage.MessageType.GIF
                     ? "GIF"
                     : m.getMessageType() == DirectMessage.MessageType.CODE
@@ -409,13 +427,12 @@ public class DirectMessageService {
         }
 
         try {
-            byte[] bytes = Files.readAllBytes(filePath);
             String mime = attachment.getFileType() != null ? attachment.getFileType() : "application/octet-stream";
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + attachment.getFileName() + "\"")
                     .contentType(MediaType.parseMediaType(mime))
-                    .contentLength(bytes.length)
-                    .body(bytes);
+                    .contentLength(Files.size(filePath))
+                    .body(new FileSystemResource(filePath)); // streamed, not loaded into memory
         } catch (IOException e) {
             log.error("Failed to read DM attachment for message {}", messageId, e);
             return ErrorResponse.of(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read attachment");
@@ -424,7 +441,9 @@ public class DirectMessageService {
 
     // -- Helpers ---------------------------------------------------------------
 
-    public DmReceivedPayload toPayload(DirectMessage message, List<DirectMessageAttachment> attachments) {
+    private DmReceivedPayload toPayload(DirectMessage message, List<DirectMessageAttachment> attachments,
+                                        DirectMessage replied, Map<UUID, List<DirectMessageAttachment>> repliedAttachments,
+                                        boolean inlineImages) {
         DmReceivedPayload.DmReceivedPayloadBuilder builder = DmReceivedPayload.builder()
                 .messageId(message.getMessageId())
                 .senderId(message.getSenderId())
@@ -437,30 +456,24 @@ public class DirectMessageService {
                 .messageType(message.getMessageType())
                 .codeLanguage(message.getCodeLanguage());
 
-        if (message.getRepliedToId() != null) {
-            messageRepository.findById(message.getRepliedToId()).ifPresent(replied -> {
-                builder.replyToSenderId(replied.getSenderId());
-                builder.replyToContent(replied.getContent());
-                builder.replyToMessageType(replied.getMessageType());
-                boolean replyHasAtts = Boolean.TRUE.equals(replied.getHasAttachments());
-                builder.replyToHasAttachments(replyHasAtts);
-                if (replyHasAtts) {
-                    List<DirectMessageAttachment> replyAtts = attachmentRepository
-                            .findByMessageIdIn(List.of(replied.getMessageId()));
-                    if (!replyAtts.isEmpty()) {
-                        builder.replyToFileName(replyAtts.get(0).getFileName());
-                        builder.replyToFileType(replyAtts.get(0).getFileType());
-                    }
-                }
-            });
+        if (replied != null && sameConversation(replied, message)) {
+            builder.replyToSenderId(replied.getSenderId())
+                    .replyToContent(replied.getContent())
+                    .replyToMessageType(replied.getMessageType())
+                    .replyToHasAttachments(Boolean.TRUE.equals(replied.getHasAttachments()));
+            List<DirectMessageAttachment> replyAtts =
+                    repliedAttachments.getOrDefault(replied.getMessageId(), List.of());
+            if (!replyAtts.isEmpty()) {
+                builder.replyToFileName(replyAtts.get(0).getFileName())
+                        .replyToFileType(replyAtts.get(0).getFileType());
+            }
         }
-
         if (message.getHasAttachments() && !attachments.isEmpty()) {
             DirectMessageAttachment att = attachments.get(0);
             builder.fileName(att.getFileName())
                     .fileType(att.getFileType())
                     .fileSize(att.getFileSize());
-            if (isImageType(att.getFileType())) {
+            if (inlineImages && isImageType(att.getFileType())) {
                 builder.file64(readFileAsBase64(att.getFilePath()));
             }
         }
@@ -478,6 +491,19 @@ public class DirectMessageService {
         builder.reactions(reactions);
 
         return builder.build();
+    }
+
+    /** The picture of a message just sent, for clients that cannot fetch it; null if there is none. */
+    public String inlineImage(DmReceivedPayload message) {
+        if (!message.isHasAttachments() || !isImageType(message.getFileType())) return null;
+        return attachmentRepository.findByMessageId(message.getMessageId()).stream().findFirst()
+                .map(a -> readFileAsBase64(a.getFilePath())).orElse(null);
+    }
+
+    /** A reply must not quote a message from a conversation the reader may not be part of. */
+    private static boolean sameConversation(DirectMessage a, DirectMessage b) {
+        return (a.getSenderId().equals(b.getSenderId()) && a.getRecipientId().equals(b.getRecipientId()))
+                || (a.getSenderId().equals(b.getRecipientId()) && a.getRecipientId().equals(b.getSenderId()));
     }
 
     private boolean isImageType(String fileType) {

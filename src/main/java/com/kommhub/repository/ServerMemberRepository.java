@@ -1,5 +1,6 @@
 package com.kommhub.repository;
 
+import java.util.Set;
 import com.kommhub.model.db.ServerMember;
 import com.kommhub.model.db.User;
 import org.springframework.data.domain.Page;
@@ -31,6 +32,11 @@ public interface ServerMemberRepository extends JpaRepository<ServerMember, Serv
 
     @Query("SELECT sm.userId FROM ServerMember sm WHERE sm.serverId = :serverId")
     List<UUID> findUserIdsByServerId(@Param("serverId") UUID serverId);
+
+    /** Everyone who shares a server with the user. */
+    @Query("SELECT DISTINCT other.userId FROM ServerMember mine, ServerMember other " +
+            "WHERE mine.userId = :userId AND other.serverId = mine.serverId AND other.userId <> :userId")
+    Set<UUID> findCoMemberIds(@Param("userId") UUID userId);
 
     @Modifying
     @Query("DELETE FROM ServerMember sm WHERE sm.serverId = :serverId")

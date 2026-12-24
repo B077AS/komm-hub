@@ -26,6 +26,8 @@ public class ServerSummary {
     private boolean tlsEnabled;
     private String avatar;
     private String avatarImageFormat;
+    /** Changes with the picture. Set instead of {@code avatar} for clients that download it when they need it. */
+    private String avatarVersion;
     private ServerMember.Role role;
     private LocalDateTime joinedAt;
     private Integer displayOrder;
