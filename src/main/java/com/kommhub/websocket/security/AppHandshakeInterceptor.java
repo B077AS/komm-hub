@@ -21,6 +21,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AppHandshakeInterceptor implements HandshakeInterceptor {
 
+    public static final String ATTR_FETCHES_IMAGES = "fetchesImages";
+
+    /** {@code fetch}: the client downloads pictures itself. Without it, they are put inside the messages. */
+    private static final String IMAGES_HEADER = "X-Komm-Images";
+
     private final JwtUtil jwtUtil;
     private final CustomUserDetailsService userDetailsService;
 
@@ -47,6 +52,7 @@ public class AppHandshakeInterceptor implements HandshakeInterceptor {
 
             // Store in attributes - read by JwtHandshakeHandler.determineUser()
             attributes.put("principal", auth);
+            attributes.put(ATTR_FETCHES_IMAGES, "fetch".equals(request.getHeaders().getFirst(IMAGES_HEADER)));
 
             log.debug("WebSocket handshake authenticated: {}", userDetails.getUsername());
             return true;

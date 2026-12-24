@@ -190,7 +190,7 @@ public class AppSessionsManager extends TextWebSocketHandler {
             }
 
         } catch (IllegalArgumentException e) {
-            log.warn("Unknown message type from client (session {}): {}", session.getId(), message.getPayload());
+            log.warn("Unknown message type from client (session {}): {}", session.getId(), e.getMessage());
             sendError(session, "Unknown message type");
         } catch (Exception e) {
             log.error("Error handling WebSocket message (session {})", session.getId(), e);

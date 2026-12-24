@@ -70,7 +70,9 @@ public class InstallationSessionsManager extends TextWebSocketHandler {
 
         String ipAddress = (String) session.getAttributes().get("clientIpAddress");
         session.getAttributes().put(ATTR_LAST_PONG, System.currentTimeMillis());
-        installationSessions.put(installationId, session);
+        // It reconnected before the old connection was noticed to be gone: only the new one counts.
+        WebSocketSession previous = installationSessions.put(installationId, session);
+        if (previous != null) closeQuietly(previous, CloseStatus.GOING_AWAY);
 
         Boolean tlsEnabled = (Boolean) session.getAttributes().get("tlsEnabled");
         String osInfo = (String) session.getAttributes().get("osInfo");
@@ -127,7 +129,7 @@ public class InstallationSessionsManager extends TextWebSocketHandler {
             }
 
         } catch (IllegalArgumentException e) {
-            log.warn("Unknown message type from installation (session {}): {}", session.getId(), message.getPayload());
+            log.warn("Unknown message type from installation (session {}): {}", session.getId(), e.getMessage());
         } catch (Exception e) {
             log.error("Error handling installation message (session {})", session.getId(), e);
         }
