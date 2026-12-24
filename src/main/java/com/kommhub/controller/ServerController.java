@@ -1,5 +1,9 @@
 package com.kommhub.controller;
 
+import org.apache.commons.io.FilenameUtils;
+import java.nio.file.Path;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.MediaType;
 import com.kommhub.model.db.Installation;
 import com.kommhub.model.db.Server;
 import com.kommhub.model.dto.request.ServerCreateRequest;
@@ -84,11 +88,27 @@ public class ServerController {
         }
     }
 
+    private static final Map<String, MediaType> AVATAR_TYPES = Map.of(
+            "png", MediaType.IMAGE_PNG, "gif", MediaType.IMAGE_GIF,
+            "jpg", MediaType.IMAGE_JPEG, "jpeg", MediaType.IMAGE_JPEG,
+            "webp", MediaType.parseMediaType("image/webp"));
+
+    @GetMapping("/{serverId}/avatar")
+    public ResponseEntity<?> getServerAvatar(@PathVariable UUID serverId) {
+        Path file = serverService.getServerAvatar(securityUtil.getCurrentUserId(), serverId).orElse(null);
+        if (file == null) return ErrorResponse.of(HttpStatus.NOT_FOUND, "No avatar");
+        String extension = FilenameUtils.getExtension(file.toString()).toLowerCase();
+        return ResponseEntity.ok()
+                .contentType(AVATAR_TYPES.getOrDefault(extension, MediaType.APPLICATION_OCTET_STREAM))
+                .body(new FileSystemResource(file));
+    }
+
+    /** {@code avatars=fetch}: the client downloads the pictures itself; otherwise they are inside the answer. */
     @GetMapping("/list")
-    public ResponseEntity<?> getUserServers() {
+    public ResponseEntity<?> getUserServers(@RequestParam(defaultValue = "inline") String avatars) {
         try {
             UUID userId = securityUtil.getCurrentUserId();
-            Map<UUID, ServerSummary> result = serverService.getUserServers(userId);
+            Map<UUID, ServerSummary> result = serverService.getUserServers(userId, !"fetch".equals(avatars));
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             log.error("Failed to retrieve servers: {}", e.getMessage(), e);

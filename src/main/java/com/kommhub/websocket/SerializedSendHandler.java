@@ -12,6 +12,9 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
  */
 public class SerializedSendHandler extends WebSocketHandlerDecorator {
 
+    /** Older clients get pictures inside messages: a 10 MB file is about 14 million characters as base64. */
+    private static final long LEGACY_QUEUE_LIMIT = 32L * 1024 * 1024;
+
     private static final String ATTRIBUTE = SerializedSendHandler.class.getName() + ".session";
 
     public SerializedSendHandler(WebSocketHandler delegate) {
@@ -20,7 +23,8 @@ public class SerializedSendHandler extends WebSocketHandlerDecorator {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-        SerializedSession serialized = new SerializedSession(session);
+        SerializedSession serialized = new SerializedSession(session,
+                WsSessionUtil.fetchesImages(session) ? SerializedSession.DEFAULT_QUEUE_LIMIT : LEGACY_QUEUE_LIMIT);
         session.getAttributes().put(ATTRIBUTE, serialized);
         super.afterConnectionEstablished(serialized);
     }

@@ -1,5 +1,13 @@
 package com.kommhub.security;
 
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
+import lombok.AccessLevel;
+import lombok.Setter;
+import lombok.Getter;
+import java.time.Duration;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Cache;
 import com.kommhub.model.db.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -355,7 +363,26 @@ public class JwtUtil {
     }
 
 
+    /** Verified tokens: checking an ES384 signature is by far the most expensive part of a small request. */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private final Cache<String, Claims> verifiedTokens = Caffeine.newBuilder()
+            .maximumSize(10_000)
+            .expireAfterWrite(Duration.ofMinutes(10))
+            .build();
+
     public Claims validateToken(String token) {
+        Claims known = verifiedTokens.getIfPresent(token);
+        // An expired one goes through the parser again, which refuses it the usual way.
+        if (known != null && known.getExpiration() != null && known.getExpiration().after(new Date())) return known;
+        Claims claims = parseToken(token);
+        verifiedTokens.put(token, claims);
+        return claims;
+    }
+
+    private Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(publicKey)
                 .build()
