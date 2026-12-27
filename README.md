@@ -1,117 +1,84 @@
 <h1 align="center">
   <img src="src/main/resources/static/logo.png" alt="Komm logo" width="80"><br>
-  komm-hub
+  Komm Hub
 </h1>
 
+<h3 align="center">
+  The central service of <a href="https://kommvoice.com">Komm</a>.
+</h3>
+
 <p align="center">
-  <b>The central hub for <a href="https://kommvoice.com">Komm</a> - a free, self-hosted voice, video &amp; text chat platform.</b><br>
-  Accounts · Friends &amp; DMs · Server directory · Certificate authority · The kommvoice.com website
+  Accounts, friends, direct messages, the list of servers and the website.
 </p>
 
 <p align="center">
   <img alt="Java 25" src="https://img.shields.io/badge/Java-25-orange?logo=openjdk&logoColor=white">
   <img alt="Spring Boot 4" src="https://img.shields.io/badge/Spring%20Boot-4-6DB33F?logo=springboot&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-required-4169E1?logo=postgresql&logoColor=white">
-  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue"></a>
 </p>
 
 ---
 
-## What is Komm?
+> **You probably don't need this.** To host a community, use [komm-server](https://github.com/B077AS/komm-server): it works with the official hub at
+> [kommvoice.com](https://kommvoice.com). Your own hub is a separate Komm, with its own accounts and servers.
 
-Komm is a chat platform built around one idea: **your community's messages and voice traffic belong on hardware you control.** Every community runs on its own self-hosted server; the hub only handles accounts and introductions.
+## The parts of Komm
 
-| Piece | Role | Who runs it |
+| Part | What | Who runs it |
 |---|---|---|
-| [komm](https://github.com/B077AS/komm) | Desktop client (Windows & Linux) and its launcher | Everyone |
-| [komm-server](https://github.com/B077AS/komm-server) | A community's own server: channels, messages, voice, permissions. Windows installer, Linux script or Docker image | Community owners |
-| **komm-hub** (this repo) | Accounts, friends, DMs, the server directory, and the CA that vouches for servers | Almost nobody |
+| [komm](https://github.com/B077AS/komm) | The desktop app | Everyone |
+| [komm-server](https://github.com/B077AS/komm-server) | The server of a community: channels, messages, voice and files | Who hosts a community |
+| **komm-hub** | Accounts, friends, direct messages and the list of servers | [kommvoice.com](https://kommvoice.com) |
 
-> **You probably don't need to run this.** Most people use the official hub at [kommvoice.com](https://kommvoice.com). Running your own hub means running a **fully independent Komm network** with its own accounts. It's aimed at developers and tinkerers.
+## What it does
 
-## What the hub does
+- **Accounts:** registration with a code by mail, and logins
+- **Friends and direct messages,** with reactions, GIFs and files
+- **Servers:** it signs the certificate of each server and knows which ones are online
+- **Website:** the pages of kommvoice.com
 
-- **Accounts & identity** - registration with email verification, ES384 JWT sessions
-- **Friends & direct messages** - friend lists and DMs (editing, reactions, GIFs, attachments) over WebSocket
-- **Server directory & CA** - servers register here; the hub signs their X.509 certificates and issues short-lived connection tickets to clients
-- **Public website** - the server-rendered pages (home, download, register, dashboard, invites) behind kommvoice.com
-
-It deliberately does **not** carry channel messages, voice, files or permissions: those live on each community's own server, and **the hub never sees them.**
+The messages, voice and files of a community never pass through the hub.
 
 ## How it works
 
-```
-┌────────────┐     ticket + TLS      ┌───────────────┐
-│   Client   │ ────────────────────► │  Komm Server  │  ← channels, messages,
-│ (Komm app) │ (CN-pinned to hub CA) │ (komm-server) │    voice, permissions
-└─────┬──────┘                       └───────┬───────┘
-      │ account, friends, DMs                │ X.509 mutual auth
-      ▼                                      ▼
-┌──────────────────────────────────────────────┐
-│              komm-hub  ·  CA                 │
-└──────────────────────────────────────────────┘
-```
+**A new server.** The owner creates it in the app and gets a code that works once. The server sends the code to the hub on its first start,
+and gets a signed certificate back. From then on it uses HTTPS and stays connected to the hub.
 
-**Creating a server (once):**
+**Joining a community.** The app asks the hub for a ticket. The hub checks that the user is a member, and gives a ticket that is valid for 60 seconds.
+The app connects directly to the server with it, and checks the certificate against the hub.
 
-1. In the [Komm client](https://github.com/B077AS/komm), the owner creates an installation: a name, ports, an optional **public address** (a name or IP players should use, e.g. a reverse-proxy domain) and a P-384 CSR generated locally. The hub validates it and returns a single-use **verification code**.
-2. The owner installs komm-server (Windows installer, Linux script or the Docker image `ghcr.io/b077as/komm-server`) and gives it the code.
-3. **The server activates before it starts serving.** It posts `{setupToken, csr}` to `POST /api/installations/validate`; the hub signs the certificate (BouncyCastle) and answers with the certificate, its public key, the ports and `publicAddress`, the address players use (the public address, else the IP the hub saw the server call from). The server writes all of it to disk first, so its very first start is already **HTTPS on the chosen port**: no plain-HTTP phase, no restart.
-4. The server connects over WebSocket (`/ws/installations`) and goes **online**. **On every connect** the hub records the address it sees and sends an `ADDRESS_UPDATE` message with the address players use; the server hands it to its media server (LiveKit) as the address to advertise for voice, so voice works behind a home router and follows a changing IP.
+## Run your own
 
-A rejected code comes back as `422` with a machine-readable `code` (`SETUP_CODE_INVALID`, `INSTALLATION_ALREADY_VERIFIED`) plus a human message; the server shows it and waits for a corrected code instead of crash-looping. `/api/installations/validate` is rate limited (5 per minute per IP), and a busy or unreachable hub makes the server retry with a growing pause.
+You need Java 25, PostgreSQL and a mail account that can send over SMTP.
 
-**Joining a community:** the client asks `POST /api/servers/{serverId}/ticket`; the hub checks membership, that the installation is online and its certificate not revoked, and issues a **60 s** single-use JWT. The client then connects **directly** to the community's server, validating its certificate against the hub CA (public `GET /api/auth/ca`) and the installation ID inside it - not a hostname. Messages never pass through the hub.
-
-**WebSockets:** `/ws` for app clients and `/ws/installations` for servers, each with its own session manager. Message types are dispatched to auto-registered handler beans; permissions, voice presence and moderation are proxied hub → server via `CompletableFuture` registries.
-
-## Security
-
-- **X.509 mutual authentication** - every server proves its identity with a certificate signed by the hub's CA (P-384).
-- **Automatic TLS** - that certificate is also the server's HTTPS/WSS identity, so servers get real transport encryption on a bare IP, with no domain and no third-party certificate. (A reverse proxy in front has to pass TLS through untouched.)
-- **ES384 tokens, single-use tickets** - sessions use elliptic-curve signatures; join tickets expire in 60 seconds.
-- **Rate limiting** - token buckets on `/api/**` (Bucket4j), per user when authenticated, per client IP otherwise. See [Rate limiting](#rate-limiting).
-- **Data stays with you** - the hub never sees community content.
-
-The hub's EC P-384 key pair (generated in `keys/` on first boot) is both its JWT signing key and its CA identity: **every certificate in your network chains to it.**
-
-Updates are not the hub's business: the client and the server update from their own repos' GitHub releases (via [jpack](https://github.com/B077AS/jpack)), and the server image is published to GHCR on every release.
-
-## Run your own hub
-
-**Needs:** Java 25, PostgreSQL (any recent version; the schema is auto-managed) and an SMTP account (registration sends verification codes).
-
-1. Create a database (e.g. `komm`).
-2. Copy `src/main/resources/application-local.properties.example` to `application-local.properties` (gitignored) and fill in the database and SMTP credentials. Optional: a [Klipy](https://klipy.com) key for GIF search, beta mode, `komm.site.*` overrides.
-3. Build and run:
+1. Create a database, such as `komm`. The hub makes the tables.
+2. Copy `src/main/resources/application-local.properties.example` to `application-local.properties`. Fill in the database and the mail account, and add the
+   line `klipy.api-key=`.
+3. Copy `src/main/filters/local-dev.properties.example` to `local-dev.properties`. The build needs this file.
+4. Build and start it:
 
 ```bash
 mvn clean package -DskipTests
-java -Xmx512m -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -jar target/komm-hub-*.jar   # listens on port 8085
+java -Xmx512m -jar target/komm-hub.jar      # on port 8085
 ```
 
-**Back up `keys/`**: it is your hub's identity and CA. Lose it and every server in your network has to re-verify.
+- **Back up `keys/`.** It is the identity of your hub. Without it, every server has to be set up again.
+- **Behind a proxy:** the hub trusts `X-Forwarded-For`, so port 8085 must only be reachable through the proxy.
+- **From an IDE:** run `mvn generate-resources` once, or the website has no icons.
+- **Website:** the pages are made for kommvoice.com. Change them for your own hub.
 
-Maven runs the icon/font pipeline for the website automatically (`frontend-maven-plugin`, during `generate-resources`). Only if you start the main class straight from an IDE on a fresh clone do you need to run `mvn generate-resources` once, or the site's icons are missing (the API is unaffected).
+| Setting | What |
+|---|---|
+| `spring.datasource.*` | The database. Required |
+| `spring.mail.*` | The mail account. Required |
+| `klipy.api-key` | Required, but may be empty. A key from [Klipy](https://klipy.com) turns on GIF search |
+| `komm.site.*` | Address, GitHub and download links of the website |
+| `komm.beta.enabled` | Registration only with an invite key. Off by default |
+| `komm.ratelimit.enabled` | Limits on requests. On by default |
 
-| Property | Required | Purpose |
-|---|---|---|
-| `spring.datasource.*` | yes | PostgreSQL connection |
-| `spring.mail.*` | yes | SMTP for verification codes and beta requests |
-| `klipy.api-key` | - | GIF search in the client |
-| `komm.beta.enabled` | - | Require an invite key to register (off by default) |
-| `komm.site.*` | - | Base URL, GitHub repo and download links (including the server's Docker link) for the website |
-| `komm.ratelimit.enabled` / `.enforce` | - | Rate limiting on (default) / `false` = shadow mode (log only) |
-
-**The bundled website** (`src/main/resources/templates/`) is the kommvoice.com showcase, not a white-label product: if you run your own hub, expect to fork and rebrand the marketing pages. The functional ones (register, login, verify-email, dashboard, invite) work out of the box.
-
-### Closed beta
-
-Optional and off by default (`komm.beta.enabled=true` to enable). A `SUPER_ADMIN` generates single-use keys (`KOMM-XXXX-XXXX-XXXX`) from `/dashboard` (promote your account with `role = 'SUPER_ADMIN'` in the `users` table); visitors without one can request access, emailed to `komm.beta.request-recipient`. Accounts that never verify their email are deleted after 7 days.
-
-### Rate limiting
-
-Per-endpoint buckets, so exhausting one never blocks another; breaches get `429` with `Retry-After`. Behind a reverse proxy the hub must see the real client IP: `server.forward-headers-strategy=framework` trusts `X-Forwarded-For`, which is only safe when port **8085 is reachable only through the proxy**.
+**Invite keys:** a user with `role = 'SUPER_ADMIN'` in the `users` table makes them at `/dashboard`. Accounts that never confirm their mail address are deleted
+after 7 days.
 
 ## License
 
