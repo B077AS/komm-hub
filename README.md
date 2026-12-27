@@ -53,8 +53,7 @@ The app connects directly to the server with it, and checks the certificate agai
 You need Java 25, PostgreSQL and a mail account that can send over SMTP.
 
 1. Create a database, such as `komm`. The hub makes the tables.
-2. Copy `src/main/resources/application-local.properties.example` to `application-local.properties`. Fill in the database and the mail account, and add the
-   line `klipy.api-key=`.
+2. Copy `src/main/resources/application-local.properties.example` to `application-local.properties`. Fill in the database and the mail account.
 3. Copy `src/main/filters/local-dev.properties.example` to `local-dev.properties`. The build needs this file.
 4. Build and start it:
 
@@ -72,7 +71,7 @@ java -Xmx512m -jar target/komm-hub.jar      # on port 8085
 |---|---|
 | `spring.datasource.*` | The database. Required |
 | `spring.mail.*` | The mail account. Required |
-| `klipy.api-key` | Required, but may be empty. A key from [Klipy](https://klipy.com) turns on GIF search |
+| `klipy.api-key` | GIF search, with a key from [Klipy](https://klipy.com) |
 | `komm.site.*` | Address, GitHub and download links of the website |
 | `komm.beta.enabled` | Registration only with an invite key. Off by default |
 | `komm.ratelimit.enabled` | Limits on requests. On by default |

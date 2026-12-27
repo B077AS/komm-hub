@@ -25,12 +25,15 @@ public class GifService {
     private static final String KLIPY_BASE = "https://api.klipy.com/api/v1";
     private static final int DEFAULT_PER_PAGE = 20;
 
-    @Value("${klipy.api-key}")
+    @Value("${klipy.api-key:}") // optional: without a key the GIF picker is empty
     private String apiKey;
 
     private final HttpClient http = HttpClient.newHttpClient();
 
     public GifPage getTrending(int perPage, int page) throws Exception {
+        if (apiKey.isBlank()) {
+            return emptyPage();
+        }
         URI uri = UriComponentsBuilder
                 .fromUriString(KLIPY_BASE + "/" + apiKey + "/gifs/trending")
                 .queryParam("per_page", perPage)
@@ -42,6 +45,9 @@ public class GifService {
     }
 
     public GifPage search(String query, int perPage, int page) throws Exception {
+        if (apiKey.isBlank()) {
+            return emptyPage();
+        }
         URI uri = UriComponentsBuilder
                 .fromUriString(KLIPY_BASE + "/" + apiKey + "/gifs/search")
                 .queryParam("q", query)
@@ -54,6 +60,10 @@ public class GifService {
     }
 
     // -- Private ---------------------------------------------------------------
+
+    private GifPage emptyPage() {
+        return GifPage.builder().items(List.of()).hasNext(false).build();
+    }
 
     private GifPage fetch(URI uri) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(uri).GET().build();
@@ -73,7 +83,7 @@ public class GifService {
         }
 
         JsonObject dataWrapper = root.getAsJsonObject("data");
-        if (dataWrapper == null) return GifPage.builder().items(List.of()).hasNext(false).build();
+        if (dataWrapper == null) return emptyPage();
 
         JsonArray data = dataWrapper.getAsJsonArray("data");
         boolean hasNext = dataWrapper.has("has_next") && dataWrapper.get("has_next").getAsBoolean();
