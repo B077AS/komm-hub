@@ -201,10 +201,6 @@
   content: "\F16A8";
 }
 
-.mdi-lock-open-variant-outline::before {
-  content: "\F0FC7";
-}
-
 .mdi-lock-outline::before {
   content: "\F0341";
 }
