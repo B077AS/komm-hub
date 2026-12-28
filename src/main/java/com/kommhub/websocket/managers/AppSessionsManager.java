@@ -1,5 +1,7 @@
 package com.kommhub.websocket.managers;
 
+import com.kommhub.service.AppSessions;
+import com.kommhub.websocket.security.AppHandshakeInterceptor;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -42,6 +44,7 @@ public class AppSessionsManager extends TextWebSocketHandler {
     private final List<AppInboundMessageHandler> inboundHandlerList;
     private final AppMessageSender appMessageSender;
     private final PresenceService presenceService;
+    private final AppSessions appSessions;
 
     private Map<WsMessageType, AppInboundMessageHandler> inboundHandlers;
 
@@ -100,6 +103,10 @@ public class AppSessionsManager extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        // The login lasts as long as this connection
+        if (session.getAttributes().get(AppHandshakeInterceptor.ATTR_TOKEN) instanceof String token) {
+            appSessions.close(token);
+        }
         UUID userId = WsSessionUtil.getUserId(session);
         if (userId != null) {
             boolean wasActive = appMessageSender.unregister(userId, session);

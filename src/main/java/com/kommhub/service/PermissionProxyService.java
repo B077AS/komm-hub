@@ -101,7 +101,7 @@ public class PermissionProxyService {
     }
 
     private PermProxyResponsePayload dispatch(WsMessageType type, UUID installationId, String correlationId, Object payload) {
-        var future = pendingRegistry.register(correlationId);
+        var future = pendingRegistry.register(correlationId, installationId);
         installationSessionsManager.dispatchToInstallation(type, installationId, payload);
         try {
             return future.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);

@@ -72,7 +72,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // authenticated ones per user. See conversation notes for the reasoning behind each number.
     private static final List<Rule> RULES = List.of(
             // -- Public, per-IP: strict on abuse-prone + email/CPU/bandwidth-heavy paths --
-            new Rule("login",            "POST", "/api/auth/login",               10, 10, Duration.ofMinutes(1)),
+            new Rule("login",            "POST", "/api/auth/device/login",        10, 10, Duration.ofMinutes(1)),
+            new Rule("device-session",   "POST", "/api/auth/device/session",      30, 30, Duration.ofMinutes(1)),
+            new Rule("device-challenge", "POST", "/api/auth/device/challenge",    60, 60, Duration.ofMinutes(1)),
+            new Rule("login-invite",     "POST", "/invite/*/login",               10, 10, Duration.ofMinutes(1)),
             // The SSR login form must match the API login budget - otherwise it becomes
             // the unthrottled side door for password brute-forcing.
             new Rule("login-web",        "POST", "/login",                        10, 10, Duration.ofMinutes(1)),
@@ -83,6 +86,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("reset-password",   "POST", "/api/auth/reset-password",       10, 10, Duration.ofMinutes(15)),
             new Rule("beta-request",     "POST", "/api/auth/beta-request",         2,  1,  Duration.ofMinutes(5)),
             new Rule("install-validate", "POST", "/api/installations/validate",    5,  5,  Duration.ofMinutes(1)),
+            new Rule("install-challenge", "POST", "/api/installations/challenge", 20, 20, Duration.ofMinutes(1)),
             new Rule("invite-info",      "GET",  "/api/invites/*/info",            30, 30, Duration.ofMinutes(1)),
 
             // -- Authenticated, per-user: expensive or spammy --
@@ -92,7 +96,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("install-jar",      "GET",  "/api/installations/jar",         5,  5,  Duration.ofHours(1)),
             new Rule("install-create",   "POST", "/api/installations/create",      5,  5,  Duration.ofHours(1)),
             new Rule("server-create",    "POST", "/api/servers",                   5,  5,  Duration.ofHours(1)),
-            new Rule("server-ticket",    "POST", "/api/servers/*/ticket",          20, 20, Duration.ofMinutes(1)),
             new Rule("permissions",      "*",    "/api/permissions/**",            40, 40, Duration.ofMinutes(1)),
             new Rule("moderation",       "*",    "/api/moderation/**",             40, 40, Duration.ofMinutes(1)),
 
@@ -106,7 +109,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         return !enabled
                 || "OPTIONS".equalsIgnoreCase(request.getMethod())
-                || !(uri.startsWith("/api/") || uri.equals("/login"));
+                || !(uri.startsWith("/api/") || uri.equals("/login") || uri.startsWith("/invite/"));
     }
 
     @Override

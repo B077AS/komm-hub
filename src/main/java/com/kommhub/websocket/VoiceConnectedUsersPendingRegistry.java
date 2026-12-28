@@ -1,5 +1,6 @@
 package com.kommhub.websocket;
 
+import java.util.UUID;
 import com.kommhub.websocket.messages.payloads.VoiceConnectedUsersResponsePayload;
 import org.springframework.stereotype.Component;
 
@@ -10,21 +11,27 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class VoiceConnectedUsersPendingRegistry {
 
-    private final Map<String, CompletableFuture<VoiceConnectedUsersResponsePayload>> pending = new ConcurrentHashMap<>();
+    private record Pending(UUID installationId, CompletableFuture<VoiceConnectedUsersResponsePayload> future) {}
 
-    public CompletableFuture<VoiceConnectedUsersResponsePayload> register(String correlationId) {
+    private final Map<String, Pending> pending = new ConcurrentHashMap<>();
+
+    public CompletableFuture<VoiceConnectedUsersResponsePayload> register(String correlationId, UUID installationId) {
         CompletableFuture<VoiceConnectedUsersResponsePayload> future = new CompletableFuture<>();
-        pending.put(correlationId, future);
+        pending.put(correlationId, new Pending(installationId, future));
         return future;
     }
 
-    public void complete(String correlationId, VoiceConnectedUsersResponsePayload payload) {
-        CompletableFuture<VoiceConnectedUsersResponsePayload> future = pending.remove(correlationId);
-        if (future != null) future.complete(payload);
+    /** Completes the request, but only for the installation it was sent to. */
+    public void complete(String correlationId, UUID installationId, VoiceConnectedUsersResponsePayload payload) {
+        Pending request = pending.get(correlationId);
+        if (request != null && request.installationId().equals(installationId)
+                && pending.remove(correlationId, request)) {
+            request.future().complete(payload);
+        }
     }
 
     public void cancel(String correlationId) {
-        CompletableFuture<VoiceConnectedUsersResponsePayload> future = pending.remove(correlationId);
-        if (future != null) future.cancel(true);
+        Pending request = pending.remove(correlationId);
+        if (request != null) request.future().cancel(true);
     }
 }

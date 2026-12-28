@@ -32,7 +32,8 @@ public class WebSessionUserFilter extends OncePerRequestFilter {
         if (auth != null && auth.getPrincipal() instanceof SessionUser sessionUser) {
             try {
                 CustomUserDetails userDetails = userDetailsService.loadUserById(sessionUser.getUserId());
-                if (userDetails.isEnabled()) {
+                if (userDetails.isEnabled()
+                        && userDetails.getUser().getSessionVersion() == sessionUser.getSessionVersion()) {
                     UsernamePasswordAuthenticationToken fresh = new UsernamePasswordAuthenticationToken(
                             userDetails, null, userDetails.getAuthorities());
                     fresh.setDetails(auth.getDetails());

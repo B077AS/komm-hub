@@ -1,5 +1,7 @@
 package com.kommhub.service;
 
+import com.google.gson.JsonElement;
+import com.kommhub.model.permissions.Permission;
 import com.kommhub.model.db.ServerMember;
 import com.kommhub.repository.ServerMemberRepository;
 import com.kommhub.websocket.ModerationProxyPendingRegistry;
@@ -23,12 +25,13 @@ public class HubModerationService {
     private final ServerMemberRepository serverMemberRepository;
     private final InstallationSessionsManager installationSessionsManager;
     private final ModerationProxyPendingRegistry pendingRegistry;
+    private final PermissionProxyService permissionProxyService;
 
     private static final int TIMEOUT_MS = 5000;
 
     public PermProxyResponsePayload getBannedUsers(UUID installationId, UUID serverId, UUID userId) {
         String cid = UUID.randomUUID().toString();
-        var future = pendingRegistry.register(cid);
+        var future = pendingRegistry.register(cid, installationId);
         installationSessionsManager.dispatchToInstallation(WsMessageType.GET_BANS_REQUEST, installationId,
                 GetBansRequestPayload.builder()
                         .correlationId(cid).serverId(serverId).userId(userId).build());
@@ -45,11 +48,36 @@ public class HubModerationService {
         }
     }
 
+    /**
+     * Permissions and the ban list live on the installation, so nothing here can be decided, or made to stick,
+     * while it is away.
+     */
+    public void requirePermission(UUID installationId, UUID serverId, UUID userId, Permission permission) {
+        if (!installationSessionsManager.isServerOnline(installationId)) {
+            throw new IllegalStateException("The server is offline");
+        }
+        if (!permissionProxyService.hasPermission(installationId, serverId, userId, permission)) {
+            throw new IllegalStateException("Missing permission: " + permission.name());
+        }
+    }
+
+    /** False when the installation can't be asked. */
+    public boolean isBanned(UUID installationId, UUID serverId, UUID userId) {
+        if (!installationSessionsManager.isServerOnline(installationId)) return false;
+        PermProxyResponsePayload result = getBannedUsers(installationId, serverId, userId);
+        if (!result.isSuccess() || result.getData() == null || !result.getData().isJsonArray()) return false;
+        for (JsonElement ban : result.getData().getAsJsonArray()) {
+            if (userId.toString().equals(ban.getAsJsonObject().get("userId").getAsString())) return true;
+        }
+        return false;
+    }
+
     @Transactional
     public void banUser(UUID serverId, UUID installationId, UUID requesterId, UUID targetUserId, String reason) {
         if (requesterId.equals(targetUserId)) {
             throw new IllegalStateException("You cannot ban yourself");
         }
+        requirePermission(installationId, serverId, requesterId, Permission.BAN_USERS);
 
         ServerMember requesterMember = serverMemberRepository.findByUserIdAndServerId(requesterId, serverId).orElse(null);
         ServerMember targetMember = serverMemberRepository.findByUserIdAndServerId(targetUserId, serverId).orElse(null);
@@ -63,30 +91,27 @@ public class HubModerationService {
 
         serverMemberRepository.delete(targetMember);
 
-        if (installationSessionsManager.isServerOnline(installationId)) {
-            installationSessionsManager.dispatchToInstallation(WsMessageType.BAN_USER_NOTIFICATION, installationId,
-                    BanUserNotificationPayload.builder()
-                            .serverId(serverId)
-                            .targetUserId(targetUserId)
-                            .requesterId(requesterId)
-                            .reason(reason)
-                            .build());
-        }
+        installationSessionsManager.dispatchToInstallation(WsMessageType.BAN_USER_NOTIFICATION, installationId,
+                BanUserNotificationPayload.builder()
+                        .serverId(serverId)
+                        .targetUserId(targetUserId)
+                        .requesterId(requesterId)
+                        .reason(reason)
+                        .build());
 
         log.info("BAN: requesterId={} banned userId={} from serverId={}", requesterId, targetUserId, serverId);
     }
 
     @Transactional
-    public void unbanUser(UUID serverId, UUID installationId, UUID targetUserId) {
-        if (installationSessionsManager.isServerOnline(installationId)) {
-            installationSessionsManager.dispatchToInstallation(WsMessageType.UNBAN_USER_NOTIFICATION, installationId,
-                    UnbanUserNotificationPayload.builder()
-                            .serverId(serverId)
-                            .targetUserId(targetUserId)
-                            .build());
-        }
+    public void unbanUser(UUID serverId, UUID installationId, UUID requesterId, UUID targetUserId) {
+        requirePermission(installationId, serverId, requesterId, Permission.BAN_USERS);
+        installationSessionsManager.dispatchToInstallation(WsMessageType.UNBAN_USER_NOTIFICATION, installationId,
+                UnbanUserNotificationPayload.builder()
+                        .serverId(serverId)
+                        .targetUserId(targetUserId)
+                        .build());
 
-        log.info("UNBAN: userId={} unbanned from serverId={}", targetUserId, serverId);
+        log.info("UNBAN: requesterId={} unbanned userId={} from serverId={}", requesterId, targetUserId, serverId);
     }
 
     @Transactional
@@ -94,6 +119,7 @@ public class HubModerationService {
         if (requesterId.equals(targetUserId)) {
             throw new IllegalStateException("You cannot kick yourself");
         }
+        requirePermission(installationId, serverId, requesterId, Permission.KICK_USERS);
 
         ServerMember requesterMember = serverMemberRepository.findByUserIdAndServerId(requesterId, serverId).orElse(null);
         ServerMember targetMember = serverMemberRepository.findByUserIdAndServerId(targetUserId, serverId).orElse(null);

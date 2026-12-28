@@ -1,5 +1,6 @@
 package com.kommhub.websocket.senders;
 
+import com.kommhub.websocket.messages.payloads.DeviceKeyCheckResponsePayload;
 import com.google.gson.Gson;
 import com.kommhub.repository.ServerRepository;
 import com.kommhub.websocket.messages.WsInstallationMessage;
@@ -42,6 +43,14 @@ public class InstallationMessageSender {
         send(session, installationId, WsInstallationMessage.builder()
                 .type(WsMessageType.ADDRESS_UPDATE)
                 .payload(AddressUpdatePayload.builder().publicAddress(publicAddress).build())
+                .build());
+    }
+
+    public void sendDeviceKeyCheckResult(WebSocketSession session, UUID installationId,
+                                         DeviceKeyCheckResponsePayload result) {
+        send(session, installationId, WsInstallationMessage.builder()
+                .type(WsMessageType.DEVICE_KEY_CHECK_RESPONSE)
+                .payload(result)
                 .build());
     }
 

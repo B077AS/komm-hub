@@ -1,5 +1,6 @@
 package com.kommhub.websocket.handlers;
 
+import com.kommhub.websocket.InstallationScope;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.kommhub.websocket.PermissionProxyPendingRegistry;
@@ -23,6 +24,6 @@ public class PermDeleteCustomRoleResponseHandler implements InstallationInboundM
     @Override
     public void handle(WebSocketSession session, JsonObject payload) {
         PermProxyResponsePayload response = gson.fromJson(payload, PermProxyResponsePayload.class);
-        registry.complete(response.getCorrelationId(), response);
+        registry.complete(response.getCorrelationId(), InstallationScope.installationId(session), response);
     }
 }

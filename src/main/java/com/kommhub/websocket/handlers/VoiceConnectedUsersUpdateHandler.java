@@ -1,5 +1,6 @@
 package com.kommhub.websocket.handlers;
 
+import com.kommhub.websocket.InstallationScope;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.kommhub.repository.ServerMemberRepository;
@@ -19,6 +20,7 @@ public class VoiceConnectedUsersUpdateHandler implements InstallationInboundMess
     private final Gson gson;
     private final ServerMemberRepository serverMemberRepository;
     private final AppSessionsManager appSessionsManager;
+    private final InstallationScope installationScope;
 
     @Override
     public WsMessageType getType() {
@@ -28,6 +30,8 @@ public class VoiceConnectedUsersUpdateHandler implements InstallationInboundMess
     @Override
     public void handle(WebSocketSession session, JsonObject payload) {
         VoiceConnectedUsersUpdatePayload update = gson.fromJson(payload, VoiceConnectedUsersUpdatePayload.class);
+
+        if (!installationScope.hosts(session, update.getServerId())) return;
 
         WsAppMessage message = WsAppMessage.builder()
                 .type(WsMessageType.VOCIE_CONNECTED_USERS_UPDATE)

@@ -1,5 +1,6 @@
 package com.kommhub.websocket.handlers;
 
+import com.kommhub.websocket.InstallationScope;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.kommhub.model.db.ServerMember;
@@ -19,6 +20,7 @@ public class MemberRoleUpdatedHandler implements InstallationInboundMessageHandl
 
     private final Gson gson;
     private final ServerMemberRepository serverMemberRepository;
+    private final InstallationScope installationScope;
 
     @Override
     public WsMessageType getType() {
@@ -28,9 +30,17 @@ public class MemberRoleUpdatedHandler implements InstallationInboundMessageHandl
     @Override
     public void handle(WebSocketSession session, JsonObject payload) {
         MemberRoleUpdatedPayload p = gson.fromJson(payload, MemberRoleUpdatedPayload.class);
+        if (!installationScope.hosts(session, p.getServerId())) return;
+        ServerMember.Role role = ServerMember.Role.valueOf(p.getNewRole());
         serverMemberRepository.findByUserIdAndServerId(p.getUserId(), p.getServerId())
                 .ifPresent(member -> {
-                    member.setRole(ServerMember.Role.valueOf(p.getNewRole()));
+                    // Ownership is the hub's to decide, never an installation's.
+                    if (role == ServerMember.Role.OWNER || member.getRole() == ServerMember.Role.OWNER) {
+                        log.warn("Rejected owner role change for userId={} in serverId={}",
+                                p.getUserId(), p.getServerId());
+                        return;
+                    }
+                    member.setRole(role);
                     serverMemberRepository.save(member);
                     log.info("Updated hub role for userId={} in serverId={} to {}", p.getUserId(), p.getServerId(), p.getNewRole());
                 });

@@ -1,5 +1,6 @@
 package com.kommhub.controller.web;
 
+import com.kommhub.service.DeviceService;
 import com.kommhub.model.db.User;
 import com.kommhub.model.dto.request.BadgeCreateRequest;
 import com.kommhub.security.SecurityUtil;
@@ -26,6 +27,7 @@ public class DashboardWebController {
     private final BetaKeyService betaKeyService;
     private final BadgeService badgeService;
     private final BadgeIconService badgeIconService;
+    private final DeviceService deviceService;
 
     @GetMapping("/dashboard")
     public String dashboardPage(Model model) {
@@ -54,6 +56,23 @@ public class DashboardWebController {
         model.addAttribute("statusColor", statusColor(user.getStatus()));
         model.addAttribute("statusLabel", statusLabel(user.getStatus()));
         return "dashboard-fragments :: profile";
+    }
+
+    @GetMapping("/dashboard/section/devices")
+    public String devicesSection(Model model) {
+        model.addAttribute("devices", deviceService.list(securityUtil.getCurrentUser().getUserId()));
+        return "dashboard-fragments :: devices";
+    }
+
+    @PostMapping("/dashboard/devices/{id}/remove")
+    public String removeDevice(@PathVariable UUID id,
+                               @RequestHeader(value = "HX-Request", required = false) String hxRequest,
+                               Model model) {
+        UUID userId = securityUtil.getCurrentUser().getUserId();
+        deviceService.remove(userId, id);
+        if (hxRequest == null) return "redirect:/dashboard#devices";
+        model.addAttribute("devices", deviceService.list(userId));
+        return "dashboard-fragments :: devices";
     }
 
     @GetMapping("/dashboard/section/beta-keys")

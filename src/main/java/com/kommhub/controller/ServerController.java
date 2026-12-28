@@ -16,7 +16,6 @@ import com.kommhub.model.permissions.Permission;
 import com.kommhub.repository.InstallationRepository;
 import com.kommhub.repository.ServerMemberRepository;
 import com.kommhub.repository.ServerRepository;
-import com.kommhub.security.JwtUtil;
 import com.kommhub.security.SecurityUtil;
 import com.kommhub.service.PermissionProxyService;
 import com.kommhub.service.ServerDeletionService;
@@ -39,7 +38,6 @@ import java.util.UUID;
 @RequestMapping("/api/servers")
 public class ServerController {
 
-    private final JwtUtil jwtUtil;
     private final SecurityUtil securityUtil;
     private final ServerService serverService;
     private final ServerRepository serverRepository;
@@ -242,63 +240,5 @@ public class ServerController {
                 || (cp >= 0x2600 && cp <= 0x27BF)
                 || (cp >= 0xFE00 && cp <= 0xFE0F)
                 || (cp >= 0x1F000 && cp <= 0x1FFFF));
-    }
-
-    @PostMapping("/{serverId}/ticket")
-    public ResponseEntity<?> requestInstallationTicket(@PathVariable UUID serverId) {
-        UUID userId = securityUtil.getCurrentUserId();
-        log.debug("Ticket request: serverId={}, userId={}", serverId, userId);
-
-        boolean isMember = serverMemberRepository.existsByServerIdAndUserId(serverId, userId);
-        if (!isMember) {
-            log.warn("Ticket denied: userId={} is not a member of serverId={}", userId, serverId);
-            return ErrorResponse.of(HttpStatus.FORBIDDEN, "You are not a member of this server");
-        }
-
-        Server server = serverRepository.findById(serverId).orElse(null);
-        if (server == null) {
-            log.warn("Ticket denied: serverId={} not found", serverId);
-            return ErrorResponse.of(HttpStatus.NOT_FOUND, "Server not found");
-        }
-        if (Boolean.TRUE.equals(server.getPendingDeletion())) {
-            log.warn("Ticket denied: serverId={} is pending deletion", serverId);
-            return ErrorResponse.of(HttpStatus.NOT_FOUND, "Server not found");
-        }
-        log.debug("Server found: serverId={}, installationId={}", serverId, server.getInstallationId());
-
-        if (server.getInstallationId() == null) {
-            log.warn("Ticket denied: serverId={} has no installationId assigned", serverId);
-            return ErrorResponse.of(HttpStatus.CONFLICT, "Server is not assigned to an installation");
-        }
-
-        Installation installation = installationRepository
-                .findById(server.getInstallationId())
-                .orElse(null);
-
-        if (installation == null) {
-            log.warn("Ticket denied: installationId={} not found in DB", server.getInstallationId());
-            return ErrorResponse.of(HttpStatus.NOT_FOUND, "Installation not found");
-        }
-        log.debug("Installation found: installationId={}, status={}, certRevoked={}",
-                installation.getInstallationId(),
-                installation.getStatus(),
-                installation.getCertificateRevoked());
-
-        if (installation.getStatus() != Installation.InstallationStatus.ONLINE) {
-            log.warn("Ticket denied: installationId={} status is {} (expected ONLINE)",
-                    installation.getInstallationId(), installation.getStatus());
-            return ErrorResponse.of(HttpStatus.CONFLICT, "Installation is not online");
-        }
-
-        if (Boolean.TRUE.equals(installation.getCertificateRevoked())) {
-            log.warn("Ticket denied: installationId={} certificate is revoked",
-                    installation.getInstallationId());
-            return ErrorResponse.of(HttpStatus.FORBIDDEN, "Installation certificate has been revoked");
-        }
-
-        String ticket = jwtUtil.generateInstallationTicket(userId, installation.getInstallationId(), serverId);
-        log.debug("Ticket issued: userId={}, installationId={}, server={}", userId, installation.getInstallationId(), serverId);
-
-        return SuccessResponse.of(HttpStatus.CREATED.getReasonPhrase(), ticket);
     }
 }

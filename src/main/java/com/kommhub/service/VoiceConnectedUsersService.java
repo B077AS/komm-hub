@@ -36,7 +36,7 @@ public class VoiceConnectedUsersService {
         }
 
         String correlationId = UUID.randomUUID().toString();
-        CompletableFuture<VoiceConnectedUsersResponsePayload> future = pendingRegistry.register(correlationId);
+        CompletableFuture<VoiceConnectedUsersResponsePayload> future = pendingRegistry.register(correlationId, installationId);
 
         VoiceConnectedUsersRequestPayload requestPayload = VoiceConnectedUsersRequestPayload.builder()
                 .serverId(serverId)

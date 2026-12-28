@@ -1,5 +1,6 @@
 package com.kommhub.controller;
 
+import com.kommhub.model.permissions.Permission;
 import com.kommhub.model.db.Server;
 import com.kommhub.model.db.ServerMember;
 import com.kommhub.model.db.User;
@@ -162,6 +163,11 @@ public class ModerationController {
         if (installationId == null) return ErrorResponse.of(HttpStatus.NOT_FOUND, "Server not found");
         if (!isMember(userId, serverId)) return ErrorResponse.of(HttpStatus.FORBIDDEN, "Not a member of this server");
         if (!isOnline(installationId)) return ErrorResponse.of(HttpStatus.SERVICE_UNAVAILABLE, "Server is offline");
+        try {
+            hubModerationService.requirePermission(installationId, serverId, userId, Permission.BAN_USERS);
+        } catch (IllegalStateException e) {
+            return ErrorResponse.of(HttpStatus.FORBIDDEN, e.getMessage());
+        }
 
         PermProxyResponsePayload result = hubModerationService.getBannedUsers(installationId, serverId, userId);
         if (!result.isSuccess()) return ErrorResponse.of(HttpStatus.BAD_GATEWAY, result.getError());
@@ -204,8 +210,10 @@ public class ModerationController {
         if (!isMember(userId, serverId)) return ErrorResponse.of(HttpStatus.FORBIDDEN, "Not a member of this server");
 
         try {
-            hubModerationService.unbanUser(serverId, installationId, targetUserId);
+            hubModerationService.unbanUser(serverId, installationId, userId, targetUserId);
             return ResponseEntity.noContent().build();
+        } catch (IllegalStateException e) {
+            return ErrorResponse.of(HttpStatus.FORBIDDEN, e.getMessage());
         } catch (Exception e) {
             log.error("Failed to unban user: {}", e.getMessage(), e);
             return ErrorResponse.of(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());

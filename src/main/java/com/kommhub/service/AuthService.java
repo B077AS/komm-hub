@@ -1,5 +1,6 @@
 package com.kommhub.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import com.kommhub.config.SiteProperties;
 import com.kommhub.model.db.Badge;
 import com.kommhub.model.db.BetaKey;
@@ -13,7 +14,8 @@ import com.kommhub.model.dto.request.ResendVerificationRequest;
 import com.kommhub.model.dto.request.ResetPasswordRequest;
 import com.kommhub.model.dto.request.VerifyEmailRequest;
 import com.kommhub.model.db.RefreshToken;
-import com.kommhub.model.dto.response.AuthResponse;
+import com.kommhub.repository.UserDeviceRepository;
+import org.springframework.security.authentication.BadCredentialsException;
 import com.kommhub.model.dto.response.RegisterResponse;
 import com.kommhub.repository.EmailVerificationTokenRepository;
 import com.kommhub.repository.PasswordResetTokenRepository;
@@ -48,7 +50,6 @@ public class AuthService {
     private static final int  VERIFICATION_EXPIRY_MINUTES    = 15;
     private static final long RESEND_COOLDOWN_SECONDS        = 60;
     private static final int  PASSWORD_RESET_EXPIRY_MINUTES  = 30;
-    private static final int  MIN_PASSWORD_LENGTH            = 6;
 
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
@@ -61,24 +62,54 @@ public class AuthService {
     private final SiteProperties siteProperties;
     private final BetaKeyService betaKeyService;
     private final BadgeService badgeService;
+    private final ApplicationEventPublisher events;
+    private final LoginThrottle loginThrottle;
+    private final PasswordPolicy passwordPolicy;
+    private final UserDeviceRepository userDeviceRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    @Transactional
-    public AuthResponse login(LoginRequest request) {
-        // authenticationManager throws DisabledException when isEnabled() == false
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
-        );
+    public record Remembered(UUID userId, String token) {}
+
+    /** Checks a username (or email) and password. */
+    public User login(LoginRequest request) {
+        String account = accountOf(request.getUsername());
+        loginThrottle.check(account);
+        Authentication authentication;
+        try {
+            // authenticationManager throws DisabledException when isEnabled() == false
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
+            );
+        } catch (BadCredentialsException e) {
+            loginThrottle.failed(account);
+            throw e;
+        }
 
         User user = userRepository.findByUsernameOrEmail(authentication.getName())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         log.info("User logged in successfully: {}", user.getUsername());
-        return buildAuthResponse(user);
+        return user;
     }
 
+    /** One name per account, so guessing by username and by email counts together. */
+    private String accountOf(String usernameOrEmail) {
+        return userRepository.findByUsernameOrEmail(usernameOrEmail)
+                .map(user -> user.getUserId().toString())
+                .orElse(usernameOrEmail);
+    }
+
+    /** A new "remember me" token for the website. Only its hash is stored. */
     @Transactional
-    public AuthResponse refresh(String refreshToken) {
+    public String issueRememberToken(User user) {
+        String token = jwtUtil.generateRefreshToken(user);
+        storeRefreshToken(user.getUserId(), token);
+        return token;
+    }
+
+    // noRollbackFor: the rejections below revoke the user's tokens and then throw.
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
+    public Remembered refresh(String refreshToken) {
         Claims claims = jwtUtil.validateToken(refreshToken);
 
         if (jwtUtil.getTokenType(claims) != JwtUtil.TokenType.REFRESH) {
@@ -110,8 +141,8 @@ public class AuthService {
             throw new IllegalArgumentException("Account is disabled. Please login again.");
         }
 
-        log.info("Tokens refreshed successfully for user: {}", user.getUsername());
-        return buildAuthResponse(user);
+        log.debug("Remember-me token renewed for user: {}", user.getUsername());
+        return new Remembered(user.getUserId(), issueRememberToken(user));
     }
 
     /** Revokes the presented refresh token; unknown tokens are ignored. */
@@ -126,6 +157,7 @@ public class AuthService {
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
+        passwordPolicy.check(request.getPassword());
         // Check email first - if it belongs to an unverified account, resend the code
         // instead of rejecting, so the user can recover after closing the verification page
         Optional<User> existingByEmail = userRepository.findByEmail(request.getEmail());
@@ -134,7 +166,18 @@ public class AuthService {
             if (existing.isEmailVerified()) {
                 throw new IllegalStateException("Email already in use");
             }
-            // Unverified account - generate a fresh code and resend
+            // Nobody has proven they own this address yet, so the earlier details are not to be trusted: whoever
+            // is registering now replaces them, and verifying takes the password chosen here.
+            if (!existing.getUsername().equals(request.getUsername())) {
+                if (userRepository.existsByUsername(request.getUsername())) {
+                    throw new IllegalStateException("Username already taken");
+                }
+                existing.setUsername(request.getUsername());
+            }
+            existing.setPassword(passwordEncoder.encode(request.getPassword()));
+            userRepository.save(existing);
+
+            // Generate a fresh code and resend
             String code = generateCode();
             LocalDateTime now = LocalDateTime.now();
             tokenRepository.findByUserId(existing.getUserId()).ifPresentOrElse(token -> {
@@ -203,7 +246,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse verifyEmail(VerifyEmailRequest request) {
+    public void verifyEmail(VerifyEmailRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalStateException("No account found with this email"));
 
@@ -224,13 +267,20 @@ public class AuthService {
             throw new IllegalStateException("Invalid verification code");
         }
 
+        // The code proves the address is yours, the password that the account is: without it, verifying could
+        // hand you an account somebody else set the password of.
+        if (request.getPassword() == null
+                || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new IllegalStateException(
+                    "Password does not match this registration. Please register again, then verify.");
+        }
+
         user.setEmailVerified(true);
         user.setEmailVerifiedAt(LocalDateTime.now());
         userRepository.save(user);
         tokenRepository.delete(token);
 
         log.info("Email verified for user: {}", user.getUsername());
-        return buildAuthResponse(user);
     }
 
     @Transactional
@@ -314,9 +364,7 @@ public class AuthService {
         if (request.getToken() == null || request.getToken().isBlank()) {
             throw new IllegalStateException("Reset token is missing");
         }
-        if (request.getNewPassword() == null || request.getNewPassword().length() < MIN_PASSWORD_LENGTH) {
-            throw new IllegalStateException("Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
-        }
+        passwordPolicy.check(request.getNewPassword());
 
         PasswordResetToken token = passwordResetTokenRepository.findByToken(request.getToken())
                 .orElseThrow(() -> new IllegalStateException(
@@ -334,6 +382,11 @@ public class AuthService {
         userRepository.save(user);
         passwordResetTokenRepository.delete(token);
         refreshTokenRepository.deleteByUserId(user.getUserId());
+        // Signs out the website sessions, the devices, and with them the installations
+        user.setSessionVersion(user.getSessionVersion() + 1);
+        userRepository.save(user);
+        userDeviceRepository.deleteAll(userDeviceRepository.findByUserIdOrderByLastSeenAtDesc(user.getUserId()));
+        events.publishEvent(new UserSignedOutEvent(user.getUserId(), null, null));
 
         log.info("Password reset completed for user: {}", user.getUsername());
     }
@@ -347,17 +400,6 @@ public class AuthService {
         byte[] bytes = new byte[32];
         secureRandom.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private AuthResponse buildAuthResponse(User user) {
-        String refreshToken = jwtUtil.generateRefreshToken(user);
-        storeRefreshToken(user.getUserId(), refreshToken);
-        return AuthResponse.builder()
-                .accessToken(jwtUtil.generateAccessToken(user))
-                .refreshToken(refreshToken)
-                .tokenType("Bearer")
-                .expiresIn(900)
-                .build();
     }
 
     private void storeRefreshToken(UUID userId, String refreshToken) {

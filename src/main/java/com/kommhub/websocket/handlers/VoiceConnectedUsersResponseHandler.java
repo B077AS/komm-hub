@@ -1,5 +1,6 @@
 package com.kommhub.websocket.handlers;
 
+import com.kommhub.websocket.InstallationScope;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.kommhub.websocket.VoiceConnectedUsersPendingRegistry;
@@ -29,7 +30,7 @@ public class VoiceConnectedUsersResponseHandler implements InstallationInboundMe
         VoiceConnectedUsersResponsePayload response =
                 gson.fromJson(payload, VoiceConnectedUsersResponsePayload.class);
 
-        voiceConnectedUsersPendingRegistry.complete(response.getCorrelationId(), response);
+        voiceConnectedUsersPendingRegistry.complete(response.getCorrelationId(), InstallationScope.installationId(session), response);
         log.debug("Received ACTIVE_USERS_RESPONSE: serverId={}, activeUsers={}, text={}, voice={}",
                 response.getServerId(), response.getActiveUsers(), response.getTextChannelCount(), response.getVoiceChannelCount());
     }

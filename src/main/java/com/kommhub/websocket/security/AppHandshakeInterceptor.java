@@ -1,9 +1,8 @@
 package com.kommhub.websocket.security;
 
+import com.kommhub.service.AppSessions;
 import com.kommhub.security.CustomUserDetails;
-import com.kommhub.security.JwtUtil;
 import com.kommhub.security.CustomUserDetailsService;
-import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.server.ServerHttpRequest;
@@ -14,7 +13,6 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import java.util.Map;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -25,8 +23,10 @@ public class AppHandshakeInterceptor implements HandshakeInterceptor {
 
     /** {@code fetch}: the client downloads pictures itself. Without it, they are put inside the messages. */
     private static final String IMAGES_HEADER = "X-Komm-Images";
+    public static final String ATTR_TOKEN = "token";
+    public static final String ATTR_DEVICE_ID = "deviceId";
 
-    private final JwtUtil jwtUtil;
+    private final AppSessions sessions;
     private final CustomUserDetailsService userDetailsService;
 
     @Override
@@ -39,14 +39,14 @@ public class AppHandshakeInterceptor implements HandshakeInterceptor {
                 return false;
             }
 
-            Claims claims = jwtUtil.validateToken(token);
-            if (jwtUtil.getTokenType(claims) != JwtUtil.TokenType.ACCESS) {
-                log.warn("WebSocket handshake rejected - not an access token");
+            var session = sessions.find(token);
+            if (session.isEmpty()) {
+                log.warn("WebSocket handshake rejected - unknown session");
                 return false;
             }
-
-            String userId = claims.get("userId", String.class);
-            CustomUserDetails userDetails = (CustomUserDetails) userDetailsService.loadUserById(UUID.fromString(userId));
+            CustomUserDetails userDetails = (CustomUserDetails) userDetailsService.loadUserById(session.get().userId());
+            attributes.put(ATTR_TOKEN, token);
+            attributes.put(ATTR_DEVICE_ID, session.get().deviceId());
 
             UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
 
@@ -71,14 +71,6 @@ public class AppHandshakeInterceptor implements HandshakeInterceptor {
         String authHeader = request.getHeaders().getFirst("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             return authHeader.substring(7);
-        }
-        String query = request.getURI().getQuery();
-        if (query != null) {
-            for (String param : query.split("&")) {
-                if (param.startsWith("token=")) {
-                    return param.substring(6);
-                }
-            }
         }
         return null;
     }

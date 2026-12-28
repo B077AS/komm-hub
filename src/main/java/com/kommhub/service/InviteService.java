@@ -43,6 +43,7 @@ public class InviteService {
     private final InstallationRepository installationRepository;
     private final InstallationSessionsManager installationSessionsManager;
     private final PermissionProxyService permissionProxyService;
+    private final HubModerationService hubModerationService;
 
     public InviteLinkResponse createInvite(UUID userId, CreateInviteRequest req) {
         Server server = serverRepository.findById(req.getServerId())
@@ -112,6 +113,12 @@ public class InviteService {
 
         if (serverMemberRepository.existsByServerIdAndUserId(server.getServerId(), userId)) {
             throw new IllegalArgumentException("You are already a member of this server");
+        }
+
+        // While the installation is away nobody can tell; it turns banned users away itself once it is back.
+        if (server.getInstallationId() != null
+                && hubModerationService.isBanned(server.getInstallationId(), server.getServerId(), userId)) {
+            throw new IllegalStateException("You are banned from this server");
         }
 
         int nextOrder = serverMemberRepository.findMaxDisplayOrderByUserId(userId)
