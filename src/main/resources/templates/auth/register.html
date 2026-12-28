@@ -104,6 +104,8 @@
             });
             const data = await resp.json();
             if (!resp.ok) { showErr(data.message || 'Registration failed.'); btn.disabled = false; return; }
+            // Verifying takes the password too; keep it for this tab so it doesn't have to be typed again
+            sessionStorage.setItem('komm.pendingPassword', password);
             // Redirect to email verification page
             window.location.href = '/verify-email?email=' + encodeURIComponent(email);
         } catch (e) {

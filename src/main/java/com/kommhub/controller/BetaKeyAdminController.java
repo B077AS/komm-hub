@@ -2,7 +2,7 @@ package com.kommhub.controller;
 
 import com.kommhub.model.dto.request.GenerateBetaKeysRequest;
 import com.kommhub.model.dto.response.ErrorResponse;
-import com.kommhub.service.BetaKeyService;
+import com.kommhub.service.badge.BetaKeyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

@@ -33,7 +33,7 @@
 
 ## What it does
 
-- **Accounts:** registration with a code by mail, and logins
+- **Accounts:** registration with a code by mail, sign-in, and signed-in devices
 - **Friends and direct messages,** with reactions, GIFs and files
 - **Servers:** it signs the certificate of each server and knows which ones are online
 - **Website:** the pages of kommvoice.com
@@ -45,8 +45,12 @@ The messages, voice and files of a community never pass through the hub.
 **A new server.** The owner creates it in the app and gets a code that works once. The server sends the code to the hub on its first start,
 and gets a signed certificate back. From then on it uses HTTPS and stays connected to the hub.
 
-**Joining a community.** The app asks the hub for a ticket. The hub checks that the user is a member, and gives a ticket that is valid for 60 seconds.
-The app connects directly to the server with it, and checks the certificate against the hub.
+**Signing in.** The app sends the password once, with the public half of a key it has just made. From then on it signs a challenge with the
+private half, which stays in the computer's keystore. A session lasts as long as the connection; there are no refresh tokens. The account page
+on the website lists the signed-in computers and can remove them. The website itself uses an ordinary session cookie.
+
+**Joining a community.** The app connects directly to the server, checks its certificate against the hub, and signs a challenge with the same
+device key. The server asks the hub whether that key belongs to the user, and gives back a session that lasts as long as the connection.
 
 ## Run your own
 
@@ -63,7 +67,8 @@ java -Xmx512m -jar target/komm-hub.jar      # on port 8085
 ```
 
 - **Back up `keys/`.** It is the identity of your hub. Without it, every server has to be set up again.
-- **Behind a proxy:** the hub trusts `X-Forwarded-For`, so port 8085 must only be reachable through the proxy.
+- **Behind a proxy:** the hub trusts `X-Forwarded-For` from proxies on private addresses, so port 8085 must only be reachable through the proxy.
+  A proxy on a public address, such as a CDN, has to be listed in `server.tomcat.remoteip.internal-proxies` or `trusted-proxies`.
 - **From an IDE:** run `mvn generate-resources` once, or the website has no icons.
 - **Website:** the pages are made for kommvoice.com. Change them for your own hub.
 

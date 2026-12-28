@@ -4,7 +4,7 @@ import com.kommhub.model.db.User;
 import com.kommhub.model.dto.response.ErrorResponse;
 import com.kommhub.model.dto.summary.FriendSummary;
 import com.kommhub.security.SecurityUtil;
-import com.kommhub.service.FriendService;
+import com.kommhub.service.social.FriendService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -2,14 +2,14 @@ package com.kommhub.controller.web;
 
 import com.kommhub.config.SiteProperties;
 import com.kommhub.model.dto.request.LoginRequest;
-import com.kommhub.model.dto.response.AuthResponse;
 import com.kommhub.security.CustomUserDetails;
 import com.kommhub.security.CustomUserDetailsService;
-import com.kommhub.security.JwtUtil;
 import com.kommhub.security.WebRememberMeCookie;
 import com.kommhub.security.WebSessionAuthenticator;
-import com.kommhub.service.AuthService;
-import com.kommhub.service.BetaKeyService;
+import com.kommhub.model.db.User;
+import com.kommhub.service.auth.AuthService;
+import com.kommhub.service.auth.LoginThrottle;
+import com.kommhub.service.badge.BetaKeyService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +28,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.UUID;
 
 @Controller
 @RequiredArgsConstructor
@@ -39,7 +38,6 @@ public class AuthWebController {
     private final BetaKeyService betaKeyService;
     private final SiteProperties siteProperties;
     private final AuthService authService;
-    private final JwtUtil jwtUtil;
     private final CustomUserDetailsService userDetailsService;
     private final WebSessionAuthenticator sessionAuthenticator;
 
@@ -62,18 +60,19 @@ public class AuthWebController {
                          HttpServletResponse response,
                          Model model) {
         try {
-            AuthResponse auth = authService.login(LoginRequest.builder().username(username).password(password).build());
-            UUID userId = jwtUtil.extractUserId(auth.getAccessToken());
-            CustomUserDetails userDetails = userDetailsService.loadUserById(userId);
+            User user = authService.login(LoginRequest.builder().username(username).password(password).build());
+            CustomUserDetails userDetails = userDetailsService.loadUserById(user.getUserId());
             sessionAuthenticator.authenticate(userDetails, request, response);
 
             if (rememberMe) {
                 response.addHeader(HttpHeaders.SET_COOKIE,
-                        WebRememberMeCookie.build(auth.getRefreshToken(), refreshTokenExpiration, cookieSecure));
+                        WebRememberMeCookie.build(authService.issueRememberToken(user), refreshTokenExpiration, cookieSecure));
             }
             return "redirect:" + DASHBOARD;
         } catch (DisabledException e) {
             model.addAttribute("error", "Email not verified. Please check your inbox for the verification code.");
+        } catch (LoginThrottle.TooManyAttemptsException e) {
+            model.addAttribute("error", e.getMessage());
         } catch (BadCredentialsException e) {
             model.addAttribute("error", "Invalid username or password");
         } catch (Exception e) {

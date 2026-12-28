@@ -1,11 +1,12 @@
 package com.kommhub.websocket.senders;
 
+import com.kommhub.websocket.messages.payloads.auth.DeviceKeyCheckResponsePayload;
 import com.google.gson.Gson;
 import com.kommhub.repository.ServerRepository;
 import com.kommhub.websocket.messages.WsInstallationMessage;
 import com.kommhub.websocket.messages.WsMessageType;
-import com.kommhub.websocket.messages.payloads.AddressUpdatePayload;
-import com.kommhub.websocket.messages.payloads.SyncRecapPayload;
+import com.kommhub.websocket.messages.payloads.installation.AddressUpdatePayload;
+import com.kommhub.websocket.messages.payloads.server.SyncRecapPayload;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -42,6 +43,14 @@ public class InstallationMessageSender {
         send(session, installationId, WsInstallationMessage.builder()
                 .type(WsMessageType.ADDRESS_UPDATE)
                 .payload(AddressUpdatePayload.builder().publicAddress(publicAddress).build())
+                .build());
+    }
+
+    public void sendDeviceKeyCheckResult(WebSocketSession session, UUID installationId,
+                                         DeviceKeyCheckResponsePayload result) {
+        send(session, installationId, WsInstallationMessage.builder()
+                .type(WsMessageType.DEVICE_KEY_CHECK_RESPONSE)
+                .payload(result)
                 .build());
     }
 

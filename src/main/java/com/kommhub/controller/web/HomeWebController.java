@@ -4,7 +4,7 @@ import com.kommhub.config.SiteProperties;
 import com.kommhub.model.db.User;
 import com.kommhub.model.dto.summary.MainUserSummary;
 import com.kommhub.security.SecurityUtil;
-import com.kommhub.service.UserService;
+import com.kommhub.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

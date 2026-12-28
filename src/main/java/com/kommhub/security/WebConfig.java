@@ -35,7 +35,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
-    private final JwtAuthenticationFilter jwtAuthFilter;
+    private final AppSessionFilter appSessionFilter;
     private final RateLimitFilter rateLimitFilter;
     private final WebSessionUserFilter webSessionUserFilter;
     private final Gson gson;
@@ -87,15 +87,15 @@ public class WebConfig implements WebMvcConfigurer {
     @Order(1)
     public SecurityFilterChain publicSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-                .securityMatcher("/api/auth/**", "/api/installations/validate", "/api/invites/*/info")
+                .securityMatcher("/api/auth/**", "/api/installations/validate", "/api/installations/challenge",
+                        "/api/invites/*/info")
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login").permitAll()
-                        .requestMatchers("/api/auth/refresh").permitAll()
-                        .requestMatchers("/api/auth/logout").permitAll()
+                        .requestMatchers("/api/auth/device/challenge", "/api/auth/device/login",
+                                "/api/auth/device/session", "/api/auth/device/logout").permitAll()
                         .requestMatchers("/api/auth/register").permitAll()
                         .requestMatchers("/api/auth/register-info").permitAll()
                         .requestMatchers("/api/auth/ca").permitAll()
@@ -105,6 +105,7 @@ public class WebConfig implements WebMvcConfigurer {
                         .requestMatchers("/api/auth/forgot-password").permitAll()
                         .requestMatchers("/api/auth/reset-password").permitAll()
                         .requestMatchers("/api/installations/validate").permitAll()
+                        .requestMatchers("/api/installations/challenge").permitAll()
                         .requestMatchers("/api/invites/*/info").permitAll()
                         .anyRequest().denyAll()
                 )
@@ -124,7 +125,7 @@ public class WebConfig implements WebMvcConfigurer {
         return http.build();
     }
 
-    // Protected API endpoints - JWT authentication required
+    // Protected API endpoints - a signed-in app session
     @Bean
     @Order(2)
     public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -137,8 +138,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .authorizeHttpRequests(auth -> auth
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
+                .addFilterBefore(appSessionFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(rateLimitFilter, AppSessionFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

@@ -92,7 +92,7 @@
           "name": "How is Komm secured?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Voice, video and screen sharing are end-to-end encrypted. On top of that Komm uses ES384 (P-384 elliptic curve) signed tokens, X.509 mutual certificate authentication between servers and the hub, TLS-encrypted client-to-server connections secured by hub-signed certificates, and short-lived single-use connection tickets."
+            "text": "Voice, video and screen sharing are end-to-end encrypted. Your password is used once per computer; after that the app signs one-time challenges with a key kept in the operating system's keystore. Servers prove their identity to the hub with a certificate it signed and a signed one-time challenge, and clients connect to them over TLS validated against the hub."
           }
         },
         {
@@ -684,8 +684,8 @@
                     <li>
                         <i class="mdi mdi-certificate"></i>
                         <div>
-                            <strong>X.509 mutual authentication</strong>
-                            <span>Every self-hosted server proves its identity with a certificate signed by the hub's built-in certificate authority (P-384 elliptic curve).</span>
+                            <strong>Servers prove who they are</strong>
+                            <span>Every self-hosted server holds a private key that never leaves it, and a certificate for it signed by the hub's built-in certificate authority (P-384 elliptic curve). To connect to the hub it signs a one-time challenge with that key.</span>
                         </div>
                     </li>
                     <li>
@@ -698,15 +698,15 @@
                     <li>
                         <i class="mdi mdi-key-variant"></i>
                         <div>
-                            <strong>ES384 signed tokens</strong>
-                            <span>Sessions use modern elliptic-curve signatures - no shared secrets, nothing to leak.</span>
+                            <strong>Your computer signs in with its own key</strong>
+                            <span>You type your password once. The app then keeps a key in Windows Credential Manager or the Linux keyring and signs a challenge with it: there is no access or refresh token to copy. You can see your signed-in computers on your account page and remove them.</span>
                         </div>
                     </li>
                     <li>
-                        <i class="mdi mdi-timer-lock"></i>
+                        <i class="mdi mdi-shield-check"></i>
                         <div>
-                            <strong>Short-lived connection tickets</strong>
-                            <span>Joining a server uses a single-purpose ticket that expires in 60 seconds, verified against membership and certificate status.</span>
+                            <strong>One-time challenges, not tickets</strong>
+                            <span>To join a server the app signs a number that works once, for that server only. The server checks your membership, asks the hub whether the key is yours, and opens a session that ends when the connection does, or at once if you are kicked or banned.</span>
                         </div>
                     </li>
                     <li>
@@ -722,13 +722,13 @@
                 <div class="security-visual">
                     <div class="sv-card">
                         <div class="sv-title">Who vouches for whom</div>
-                        <div class="sv-chain" role="img" aria-label="The hub signs your server's certificate, and your server and the hub authenticate each other with X.509 mutual TLS. Clients connect to your server over TLS and validate its certificate against the hub.">
+                        <div class="sv-chain" role="img" aria-label="The hub signs your server's certificate, and your server proves it holds the matching private key. Clients connect to your server over TLS and validate its certificate against the hub.">
                             <div class="sv-node">
                                 <i class="mdi mdi-hub"></i>
                                 <div><strong>Hub</strong><span>certificate authority</span></div>
                             </div>
                             <div class="sv-link dashed">
-                                <span class="sv-chip">X.509 mTLS</span>
+                                <span class="sv-chip">certificate</span>
                                 <small>signs your server's certificate</small>
                             </div>
                             <div class="sv-node featured">

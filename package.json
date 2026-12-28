@@ -9,12 +9,12 @@
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",
-    "htmx.org": "^1.9.12"
+    "htmx.org": "^2.0.11"
   },
   "devDependencies": {
-    "purgecss": "^7.0.2"
+    "purgecss": "^9.1.0"
   },
   "overrides": {
-    "lru-cache": "11.2.4"
+    "lru-cache": "11.6.8"
   }
 }

@@ -90,6 +90,10 @@
            th:attr="hx-get=@{/dashboard/section/profile}, hx-push-url=(@{/dashboard} + '#profile')">
             <i class="mdi mdi-account-outline"></i> Profile
         </a>
+        <a href="#devices" class="dash-nav-link" data-section="devices"
+           th:attr="hx-get=@{/dashboard/section/devices}, hx-push-url=(@{/dashboard} + '#devices')">
+            <i class="mdi mdi-laptop"></i> Devices
+        </a>
 
         <th:block th:if="${isAdmin}">
             <div class="dash-nav-group">Super admin</div>

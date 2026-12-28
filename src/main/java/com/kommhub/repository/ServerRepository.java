@@ -1,8 +1,8 @@
 package com.kommhub.repository;
 
 import com.kommhub.model.db.Server;
-import com.kommhub.websocket.messages.payloads.ServerMemberPayload;
-import com.kommhub.websocket.messages.payloads.ServerPayload;
+import com.kommhub.websocket.messages.payloads.server.ServerMemberPayload;
+import com.kommhub.websocket.messages.payloads.server.ServerPayload;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,11 +31,11 @@ public interface ServerRepository extends JpaRepository<Server, UUID> {
     List<Server> findByInstallationId(UUID installationId);
 
     // Excludes servers pending deletion so a reconnecting installation does not re-create them.
-    @Query("SELECT new com.kommhub.websocket.messages.payloads.ServerPayload(s.serverId, s.serverName, s.description, s.ownerId, s.createdAt) " +
+    @Query("SELECT new com.kommhub.websocket.messages.payloads.server.ServerPayload(s.serverId, s.serverName, s.description, s.ownerId, s.createdAt) " +
             "FROM Server s WHERE s.installationId = :installationId AND (s.pendingDeletion IS NULL OR s.pendingDeletion = false)")
     List<ServerPayload> findServersByInstallationId(@Param("installationId") UUID installationId);
 
-    @Query("SELECT new com.kommhub.websocket.messages.payloads.ServerMemberPayload(sm.serverId, sm.userId, sm.joinedAt, sm.role) " +
+    @Query("SELECT new com.kommhub.websocket.messages.payloads.server.ServerMemberPayload(sm.serverId, sm.userId, sm.joinedAt, sm.role) " +
             "FROM ServerMember sm " +
             "JOIN Server s ON sm.serverId = s.serverId " +
             "WHERE s.installationId = :installationId AND (s.pendingDeletion IS NULL OR s.pendingDeletion = false)")

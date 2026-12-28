@@ -83,9 +83,6 @@ public class JwtUtil {
     @Value("${jwt.ca.validity-days}")
     private int caValidityDays;
 
-    @Value("${jwt.access-token.expiration}")
-    private long accessTokenExpiration;
-
     @Value("${jwt.refresh-token.expiration}")
     private long refreshTokenExpiration;
 
@@ -288,19 +285,6 @@ public class JwtUtil {
         }
     }
 
-    public String generateAccessToken(User user) {
-        Instant now = Instant.now();
-        return Jwts.builder()
-                .issuer(issuer)
-                .subject(user.getEmail())
-                .claim("userId", user.getUserId().toString())
-                .claim("type", TokenType.ACCESS.name().toLowerCase())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(accessTokenExpiration, ChronoUnit.SECONDS)))
-                .signWith(privateKey, Jwts.SIG.ES384)
-                .compact();
-    }
-
     public String generateRefreshToken(User user) {
         Instant now = Instant.now();
         return Jwts.builder()
@@ -313,22 +297,6 @@ public class JwtUtil {
                 .claim("type", TokenType.REFRESH.name().toLowerCase())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(refreshTokenExpiration, ChronoUnit.SECONDS)))
-                .signWith(privateKey, Jwts.SIG.ES384)
-                .compact();
-    }
-
-    public String generateInstallationTicket(UUID userId, UUID installationId, UUID serverId) {
-        Instant now = Instant.now();
-        return Jwts.builder()
-                .issuer(issuer)
-                .subject(userId.toString())
-                .claim("userId", userId.toString())
-                .claim("installationId", installationId.toString())
-                .claim("serverId", serverId.toString())
-                .claim("type", "installation_ticket")
-                .claim("jti", UUID.randomUUID().toString())  // for replay prevention
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(60, ChronoUnit.SECONDS)))  // 60s, one-time use
                 .signWith(privateKey, Jwts.SIG.ES384)
                 .compact();
     }
@@ -385,14 +353,6 @@ public class JwtUtil {
     private Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(publicKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
-
-    public Claims verifyWithKey(String token, PublicKey key) {
-        return Jwts.parser()
-                .verifyWith(key)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

@@ -1,16 +1,18 @@
 package com.kommhub.websocket.managers;
 
+import com.kommhub.service.auth.AppSessions;
+import com.kommhub.websocket.security.AppHandshakeInterceptor;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.kommhub.model.db.User;
 import com.kommhub.repository.UserRepository;
-import com.kommhub.service.PresenceService;
-import com.kommhub.websocket.WsSessionUtil;
+import com.kommhub.service.user.PresenceService;
+import com.kommhub.websocket.session.WsSessionUtil;
 import com.kommhub.websocket.interfaces.AppInboundMessageHandler;
 import com.kommhub.websocket.messages.WsAppMessage;
 import com.kommhub.websocket.messages.WsMessageType;
-import com.kommhub.websocket.messages.payloads.UserStatusUpdatedPayload;
+import com.kommhub.websocket.messages.payloads.user.UserStatusUpdatedPayload;
 import com.kommhub.websocket.senders.AppMessageSender;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -42,6 +44,7 @@ public class AppSessionsManager extends TextWebSocketHandler {
     private final List<AppInboundMessageHandler> inboundHandlerList;
     private final AppMessageSender appMessageSender;
     private final PresenceService presenceService;
+    private final AppSessions appSessions;
 
     private Map<WsMessageType, AppInboundMessageHandler> inboundHandlers;
 
@@ -100,6 +103,10 @@ public class AppSessionsManager extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        // The login lasts as long as this connection
+        if (session.getAttributes().get(AppHandshakeInterceptor.ATTR_TOKEN) instanceof String token) {
+            appSessions.close(token);
+        }
         UUID userId = WsSessionUtil.getUserId(session);
         if (userId != null) {
             boolean wasActive = appMessageSender.unregister(userId, session);

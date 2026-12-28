@@ -1,5 +1,6 @@
 package com.kommhub.model.db;
 
+import org.hibernate.annotations.ColumnDefault;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -28,6 +29,12 @@ public class User {
 
     @Column(name = "password", nullable = false)
     private String password;
+
+    /** Raised to sign the website sessions of this account out. */
+    @Column(name = "session_version", nullable = false)
+    @ColumnDefault("0")
+    @Builder.Default
+    private int sessionVersion = 0;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

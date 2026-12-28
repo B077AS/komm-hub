@@ -1,7 +1,7 @@
 package com.kommhub.websocket.security;
 
-import com.kommhub.websocket.PartialTextHandler;
-import com.kommhub.websocket.SerializedSendHandler;
+import com.kommhub.websocket.session.PartialTextHandler;
+import com.kommhub.websocket.session.SerializedSendHandler;
 import com.kommhub.websocket.managers.AppSessionsManager;
 import com.kommhub.websocket.managers.InstallationSessionsManager;
 import lombok.RequiredArgsConstructor;

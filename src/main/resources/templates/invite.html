@@ -88,32 +88,17 @@
     const API_BASE = window.location.origin;
     let inviteInfo = null;
 
-    // This page is public and self-contained: it authenticates directly against the
-    // JWT API (not the SSR session used by /dashboard) so a logged-out visitor can log
-    // in and join without leaving the invite link. Token lives in memory only; the
-    // refresh token, if any, is the same HttpOnly komm_refresh cookie /dashboard uses.
-    let accessToken = null;
+    // Signing in here opens the same session as on the rest of the site, so POSTs carry the CSRF token.
+    let currentUsername = /*[[${currentUsername}]]*/ '';
+    let csrfHeader = /*[[${_csrf.headerName}]]*/ 'X-CSRF-TOKEN';
+    let csrfToken = /*[[${_csrf.token}]]*/ '';
 
-    async function ensureApiSession() {
-        if (accessToken) return accessToken;
-        try {
-            const resp = await fetch(API_BASE + '/api/auth/refresh', { method: 'POST' });
-            if (!resp.ok) return null;
-            const data = await resp.json();
-            accessToken = data.accessToken;
-            return accessToken;
-        } catch (e) {
-            return null;
-        }
-    }
-
-    async function apiFetch(url, options = {}) {
-        const doFetch = () => fetch(url, Object.assign({}, options, {
-            headers: Object.assign({}, options.headers, { 'Authorization': 'Bearer ' + accessToken })
-        }));
-        let resp = await doFetch();
-        if (resp.status === 401) { accessToken = null; if (await ensureApiSession()) resp = await doFetch(); }
-        return resp;
+    function post(path, form) {
+        return fetch(API_BASE + path, {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken },
+            body: form ? new URLSearchParams(form) : undefined
+        });
     }
 
     async function init() {
@@ -159,20 +144,10 @@
         }
     }
 
-    async function checkAuthState() {
-        // Recovers the session from the refresh cookie when this tab has no token yet
-        const token = await ensureApiSession();
-        if (token) {
-            document.getElementById('auth-section').style.display = 'none';
-            document.getElementById('logged-in-section').style.display = 'block';
-            try {
-                const resp = await apiFetch(API_BASE + '/api/users/me');
-                const user = resp.ok ? await resp.json() : null;
-                document.getElementById('current-username').textContent = user?.username || 'your account';
-            } catch (e) {
-                document.getElementById('current-username').textContent = 'your account';
-            }
-        }
+    function checkAuthState() {
+        document.getElementById('auth-section').style.display = currentUsername ? 'none' : 'block';
+        document.getElementById('logged-in-section').style.display = currentUsername ? 'block' : 'none';
+        document.getElementById('current-username').textContent = currentUsername;
     }
 
     async function loginAndJoin() {
@@ -181,27 +156,18 @@
         if (!username || !password) { showErr('Please enter your credentials.'); return; }
         setLoading(true); clearMessages();
         try {
-            const resp = await fetch(API_BASE + '/api/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
-            });
+            const resp = await post('/invite/' + INVITE_CODE + '/login', { username, password });
             const data = await resp.json();
             if (!resp.ok) { showErr(data.message || 'Login failed.'); setLoading(false); return; }
-            // The refresh token arrives as an HttpOnly cookie - never store it here
-            accessToken = data.accessToken;
+            currentUsername = data.username;
             await joinServer();
-        } catch (e) { showErr('Login failed. Please try again.'); setLoading(false); }
+        } catch (e) { showErr('Login failed. Please reload the page and try again.'); setLoading(false); }
     }
 
     async function joinServer() {
-        const token = await ensureApiSession();
-        if (!token) { await checkAuthState(); return; }
         setLoading(true); clearMessages();
         try {
-            const resp = await apiFetch(API_BASE + '/api/invites/' + INVITE_CODE + '/join', {
-                method: 'POST'
-            });
+            const resp = await post('/invite/' + INVITE_CODE + '/join');
             const data = await resp.json();
             if (resp.status === 409) {
                 document.getElementById('join-section').style.display = 'none';
@@ -209,21 +175,21 @@
                 setLoading(false); return;
             }
             if (!resp.ok) {
-                if (resp.status === 401) { await logout(); showErr('Session expired. Please log in again.'); setLoading(false); return; }
-                showErr(data.message || 'Failed to join server.'); setLoading(false); return;
+                showErr(data.message || 'Failed to join server.');
+                if (resp.status === 401) { currentUsername = ''; checkAuthState(); }
+                setLoading(false); return;
             }
             document.getElementById('join-section').style.display = 'none';
             document.getElementById('success-msg').textContent = '✓ You have joined ' + inviteInfo.serverName + '! Open the Komm app to start chatting.';
             document.getElementById('success-msg').style.display = 'block';
             setLoading(false);
-        } catch (e) { showErr('Failed to join server. Please try again.'); setLoading(false); }
+        } catch (e) { showErr('Failed to join server. Please reload the page and try again.'); setLoading(false); }
     }
 
     async function logout() {
-        try { await fetch(API_BASE + '/api/auth/logout', { method: 'POST' }); } catch (e) { /* best effort */ }
-        accessToken = null;
-        document.getElementById('logged-in-section').style.display = 'none';
-        document.getElementById('auth-section').style.display = 'block';
+        // The site's own logout; reloading gets a fresh CSRF token
+        try { await post('/logout'); } catch (e) { /* best effort */ }
+        window.location.reload();
     }
 
     function showError(msg) {

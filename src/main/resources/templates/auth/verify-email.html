@@ -153,6 +153,10 @@
         const code = boxes.map(b => b.value).join('');
         if (code.length < 6) { showErr('Please enter the complete 6-digit code.'); return; }
 
+        const password = sessionStorage.getItem('komm.pendingPassword')
+            || window.prompt('Enter the password you registered with');
+        if (!password) return;
+
         const btn = document.querySelector('.btn-primary');
         btn.disabled = true;
         clearMessages();
@@ -160,10 +164,17 @@
             const resp = await fetch(API_BASE + '/api/auth/verify-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, code })
+                body: JSON.stringify({ email, code, password })
             });
             const data = await resp.json();
-            if (!resp.ok) { showErr(data.message || 'Verification failed.'); btn.disabled = false; return; }
+            if (!resp.ok) {
+                // Ask again next time rather than resending a password that may be the wrong one
+                sessionStorage.removeItem('komm.pendingPassword');
+                showErr(data.message || 'Verification failed.');
+                btn.disabled = false;
+                return;
+            }
+            sessionStorage.removeItem('komm.pendingPassword');
             showSuccess('Email verified! Redirecting to login…');
             setTimeout(() => { window.location.href = '/login'; }, 1500);
         } catch (e) {

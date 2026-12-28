@@ -6,8 +6,8 @@ import com.google.gson.JsonParser;
 import com.kommhub.model.db.Installation;
 import com.kommhub.model.db.InstallationStatusEvent;
 import com.kommhub.repository.InstallationRepository;
-import com.kommhub.service.InstallationService;
-import com.kommhub.service.InstallationStatusEventService;
+import com.kommhub.service.installation.InstallationService;
+import com.kommhub.service.installation.InstallationStatusEventService;
 import com.kommhub.websocket.interfaces.InstallationInboundMessageHandler;
 import com.kommhub.websocket.messages.WsAppMessage;
 import com.kommhub.websocket.messages.WsMessageType;
@@ -74,7 +74,6 @@ public class InstallationSessionsManager extends TextWebSocketHandler {
         WebSocketSession previous = installationSessions.put(installationId, session);
         if (previous != null) closeQuietly(previous, CloseStatus.GOING_AWAY);
 
-        Boolean tlsEnabled = (Boolean) session.getAttributes().get("tlsEnabled");
         String osInfo = (String) session.getAttributes().get("osInfo");
         String serverVersion = (String) session.getAttributes().get("serverVersion");
         installationRepository.findById(installationId).ifPresent(inst -> {
@@ -83,7 +82,6 @@ public class InstallationSessionsManager extends TextWebSocketHandler {
             inst.setLastSeenAt(LocalDateTime.now());
             String playerAddress = installationService.effectiveAddress(inst, ipAddress);
             inst.setIpAddress(playerAddress);
-            inst.setTlsEnabled(Boolean.TRUE.equals(tlsEnabled));
             if (osInfo != null && !osInfo.isBlank()) inst.setOsInfo(osInfo);
             if (serverVersion != null && !serverVersion.isBlank()) inst.setServerVersion(serverVersion);
             installationRepository.save(inst);

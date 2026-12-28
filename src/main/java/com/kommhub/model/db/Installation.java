@@ -76,13 +76,7 @@ public class Installation {
     @Column(name = "last_seen_at")
     private LocalDateTime lastSeenAt;
 
-    // Whether the installation JAR is currently serving TLS with its hub-signed
-    // certificate. Reported by the JAR on every WS connect; null (pre-TLS builds)
-    // means plain HTTP. Clients pick ws:// vs wss:// based on this.
-    @Column(name = "tls_enabled")
-    private Boolean tlsEnabled;
-
-    // Diagnostic info reported by the JAR on every WS connect, same mechanism as tlsEnabled -
+    // Diagnostic info reported by the JAR on every WS connect:
     // lets outages be correlated with a specific OS or komm-server release.
     @Column(name = "os_info")
     private String osInfo;

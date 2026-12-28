@@ -16,12 +16,12 @@ import com.kommhub.repository.InstallationRepository;
 import com.kommhub.repository.ServerRepository;
 import com.kommhub.security.SecurityUtil;
 import com.kommhub.model.dto.summary.InstallationUptimeSummary;
-import com.kommhub.service.InstallationAccessTokenService;
-import com.kommhub.service.InstallationDeletionService;
-import com.kommhub.service.InstallationService;
-import com.kommhub.service.InstallationUptimeQueryService;
-import com.kommhub.service.SetupCodeRejectedException;
-import com.kommhub.service.ServerService;
+import com.kommhub.service.installation.InstallationAccessTokenService;
+import com.kommhub.service.installation.InstallationDeletionService;
+import com.kommhub.service.installation.InstallationService;
+import com.kommhub.service.installation.InstallationUptimeQueryService;
+import com.kommhub.service.installation.SetupCodeRejectedException;
+import com.kommhub.service.server.ServerService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -272,10 +272,6 @@ public class InstallationController {
     }
 
     private String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
         return request.getRemoteAddr();
     }
 }

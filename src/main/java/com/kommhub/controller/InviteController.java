@@ -4,7 +4,7 @@ import com.kommhub.model.dto.request.CreateInviteRequest;
 import com.kommhub.model.dto.response.ErrorResponse;
 import com.kommhub.model.dto.response.SuccessResponse;
 import com.kommhub.security.SecurityUtil;
-import com.kommhub.service.InviteService;
+import com.kommhub.service.server.InviteService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

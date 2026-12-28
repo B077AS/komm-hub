@@ -29,6 +29,7 @@ public class WebSessionAuthenticator {
                 SessionUser.builder()
                         .userId(user.getUserId())
                         .username(user.getUsername())
+                        .sessionVersion(user.getSessionVersion())
                         .build(),
                 null, userDetails.getAuthorities());
         sessionToken.setDetails(details);

@@ -1,7 +1,6 @@
 package com.kommhub.security;
 
-import com.kommhub.model.dto.response.AuthResponse;
-import com.kommhub.service.AuthService;
+import com.kommhub.service.auth.AuthService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -17,7 +16,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -25,7 +23,6 @@ import java.util.UUID;
 public class WebRememberMeFilter extends OncePerRequestFilter {
 
     private final AuthService authService;
-    private final JwtUtil jwtUtil;
     private final CustomUserDetailsService userDetailsService;
     private final WebSessionAuthenticator sessionAuthenticator;
 
@@ -44,12 +41,11 @@ public class WebRememberMeFilter extends OncePerRequestFilter {
             String cookieValue = readCookie(request);
             if (cookieValue != null) {
                 try {
-                    AuthResponse auth = authService.refresh(cookieValue);
-                    UUID userId = jwtUtil.extractUserId(auth.getAccessToken());
-                    CustomUserDetails userDetails = userDetailsService.loadUserById(userId);
+                    AuthService.Remembered remembered = authService.refresh(cookieValue);
+                    CustomUserDetails userDetails = userDetailsService.loadUserById(remembered.userId());
                     sessionAuthenticator.authenticate(userDetails, request, response);
                     response.addHeader(HttpHeaders.SET_COOKIE,
-                            WebRememberMeCookie.build(auth.getRefreshToken(), refreshTokenExpiration, cookieSecure));
+                            WebRememberMeCookie.build(remembered.token(), refreshTokenExpiration, cookieSecure));
                 } catch (Exception e) {
                     log.debug("Remember-me cookie rejected: {}", e.getMessage());
                     response.addHeader(HttpHeaders.SET_COOKIE, WebRememberMeCookie.build("", 0, cookieSecure));

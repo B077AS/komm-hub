@@ -16,4 +16,5 @@ public class SessionUser implements Serializable {
 
     private final UUID userId;
     private final String username;
+    private int sessionVersion;
 }
