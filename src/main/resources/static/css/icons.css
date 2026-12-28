@@ -289,12 +289,12 @@
   content: "\F088F";
 }
 
-.mdi-shield-lock::before {
-  content: "\F099D";
+.mdi-shield-check::before {
+  content: "\F0565";
 }
 
-.mdi-timer-lock::before {
-  content: "\F1AD4";
+.mdi-shield-lock::before {
+  content: "\F099D";
 }
 
 .mdi-trash-can-outline::before {

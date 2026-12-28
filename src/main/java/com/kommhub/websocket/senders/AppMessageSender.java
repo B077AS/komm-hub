@@ -1,6 +1,6 @@
 package com.kommhub.websocket.senders;
 
-import com.kommhub.websocket.WsSessionUtil;
+import com.kommhub.websocket.session.WsSessionUtil;
 import java.util.Collection;
 import com.google.gson.Gson;
 import com.kommhub.websocket.messages.WsAppMessage;

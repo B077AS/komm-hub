@@ -1,6 +1,6 @@
 package com.kommhub.websocket.security;
 
-import com.kommhub.service.AppSessions;
+import com.kommhub.service.auth.AppSessions;
 import com.kommhub.security.CustomUserDetails;
 import com.kommhub.security.CustomUserDetailsService;
 import lombok.RequiredArgsConstructor;

@@ -1,6 +1,6 @@
 package com.kommhub.security;
 
-import com.kommhub.service.AuthService;
+import com.kommhub.service.auth.AuthService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;

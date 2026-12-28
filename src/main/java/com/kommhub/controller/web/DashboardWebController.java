@@ -1,13 +1,13 @@
 package com.kommhub.controller.web;
 
-import com.kommhub.service.DeviceService;
+import com.kommhub.service.auth.DeviceService;
 import com.kommhub.model.db.User;
 import com.kommhub.model.dto.request.BadgeCreateRequest;
 import com.kommhub.security.SecurityUtil;
-import com.kommhub.service.BadgeIconService;
-import com.kommhub.service.BadgeService;
-import com.kommhub.service.BetaKeyService;
-import com.kommhub.service.UserService;
+import com.kommhub.service.badge.BadgeIconService;
+import com.kommhub.service.badge.BadgeService;
+import com.kommhub.service.badge.BetaKeyService;
+import com.kommhub.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;

@@ -4,7 +4,7 @@ import com.kommhub.model.db.User;
 import com.kommhub.model.dto.request.RedeemBadgeTokenRequest;
 import com.kommhub.model.dto.response.ErrorResponse;
 import com.kommhub.security.SecurityUtil;
-import com.kommhub.service.BadgeService;
+import com.kommhub.service.badge.BadgeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

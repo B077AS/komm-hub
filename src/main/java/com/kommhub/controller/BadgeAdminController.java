@@ -2,8 +2,8 @@ package com.kommhub.controller;
 
 import com.kommhub.model.dto.request.BadgeCreateRequest;
 import com.kommhub.model.dto.response.ErrorResponse;
-import com.kommhub.service.BadgeIconService;
-import com.kommhub.service.BadgeService;
+import com.kommhub.service.badge.BadgeIconService;
+import com.kommhub.service.badge.BadgeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

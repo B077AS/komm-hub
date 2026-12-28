@@ -2,7 +2,7 @@ package com.kommhub.security;
 
 import com.google.gson.Gson;
 import com.kommhub.model.dto.response.ErrorResponse;
-import com.kommhub.service.AppSessions;
+import com.kommhub.service.auth.AppSessions;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

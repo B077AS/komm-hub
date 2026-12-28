@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.UUID;
 
@@ -16,6 +17,7 @@ public class InstallationChallenges {
 
     private final Cache<String, UUID> open = Caffeine.newBuilder()
             .maximumSize(10_000)
+            .expireAfterWrite(Duration.ofMinutes(2))
             .build();
 
     public String create(UUID installationId) {
