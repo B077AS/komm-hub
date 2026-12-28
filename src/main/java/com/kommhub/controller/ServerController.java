@@ -1,5 +1,7 @@
 package com.kommhub.controller;
 
+import com.kommhub.model.db.UserDevice;
+import com.kommhub.repository.UserDeviceRepository;
 import org.apache.commons.io.FilenameUtils;
 import java.nio.file.Path;
 import org.springframework.core.io.FileSystemResource;
@@ -39,6 +41,7 @@ import java.util.UUID;
 public class ServerController {
 
     private final SecurityUtil securityUtil;
+    private final UserDeviceRepository userDeviceRepository;
     private final ServerService serverService;
     private final ServerRepository serverRepository;
     private final ServerMemberRepository serverMemberRepository;
@@ -102,6 +105,22 @@ public class ServerController {
     }
 
     /** {@code avatars=fetch}: the client downloads the pictures itself; otherwise they are inside the answer. */
+    /**
+     * The device keys of a member, for checking who sent the key of a voice call. Only between members of the same
+     * server, so that a komm-server cannot bring anybody else into a call.
+     */
+    @GetMapping("/{serverId}/members/{memberId}/device-keys")
+    public ResponseEntity<?> getMemberDeviceKeys(@PathVariable UUID serverId, @PathVariable UUID memberId) {
+        UUID userId = securityUtil.getCurrentUserId();
+        if (!serverMemberRepository.existsByServerIdAndUserId(serverId, userId)
+                || !serverMemberRepository.existsByServerIdAndUserId(serverId, memberId)) {
+            return ErrorResponse.of(HttpStatus.NOT_FOUND, "Member not found");
+        }
+        return ResponseEntity.ok(userDeviceRepository.findByUserIdOrderByLastSeenAtDesc(memberId).stream()
+                .map(UserDevice::getPublicKey)
+                .toList());
+    }
+
     @GetMapping("/list")
     public ResponseEntity<?> getUserServers(@RequestParam(defaultValue = "inline") String avatars) {
         try {

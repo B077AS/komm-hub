@@ -23,7 +23,6 @@ public class ServerSummary {
     private UUID installationId;
     private String ipAddress;
     private Integer port;
-    private boolean tlsEnabled;
     private String avatar;
     private String avatarImageFormat;
     /** Changes with the picture. Set instead of {@code avatar} for clients that download it when they need it. */
